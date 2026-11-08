@@ -36,6 +36,8 @@ async def main() -> int:
     ap.add_argument("--ids", default=None, help="split manifest name/path (default: the dataset's ids)")
     ap.add_argument("--limit", type=int, default=None, help="max questions from the manifest")
     ap.add_argument("--max-tokens", type=int, default=None, help="override executor max_tokens")
+    ap.add_argument("--path-tokens", type=int, default=None,
+                    help="per-path generation budget (B0: max_tokens; stepwise: max_path_tokens, total scaled)")
     ap.add_argument("--concurrency", type=int, default=None)
     ap.add_argument("--seed", type=int, default=None)
     args = ap.parse_args()
@@ -46,6 +48,15 @@ async def main() -> int:
         base["limit"] = args.limit
     if args.max_tokens:
         ex["max_tokens"] = args.max_tokens
+    if args.path_tokens:
+        n = args.path_tokens
+        ex["max_tokens"] = n
+        b = method.get("budget")
+        if b:
+            per_path = b.get("max_path_tokens") or b["max_completion_tokens"]
+            b["max_completion_tokens"] = int(b["max_completion_tokens"] * n / per_path)
+            if b.get("max_path_tokens"):
+                b["max_path_tokens"] = n
     if args.seed is not None:
         base["seed"] = args.seed
     if args.concurrency:

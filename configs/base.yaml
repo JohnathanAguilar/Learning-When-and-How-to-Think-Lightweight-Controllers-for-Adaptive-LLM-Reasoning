@@ -10,7 +10,24 @@ datasets:
     kind: math_train
     split: train
     ids: data/splits/math_dev.json
-  # Final-evaluation sets (gsm8k test / math500) are added at the Week 3 freeze, not before.
+  # --- Test sets, run early as an exploratory pre-freeze benchmark (2026-11-08, logged as SEEN in
+  # notes/week_checkpoints.md; no tuning on these results). ---
+  math500:
+    kind: math500
+    split: test
+    ids: data/splits/math500_seen.json
+  aime2024:
+    kind: aime2024
+    split: test
+    ids: data/splits/aime2024_seen.json
+  game24:
+    kind: game24
+    split: test
+    ids: data/splits/game24_test.json       # standard ToT test slice: rows 900-999
+  gpqa:
+    kind: gpqa_diamond
+    split: test
+    ids: data/splits/gpqa_diamond_seen.json
 cache_dir: data/raw
 limit: null          # null = whole manifest; override with --limit
 sample: first        # "first" (first N in order) or "random" (seeded)

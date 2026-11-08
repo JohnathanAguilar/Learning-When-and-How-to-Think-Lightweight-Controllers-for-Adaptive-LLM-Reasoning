@@ -179,3 +179,44 @@ Findings:
 **Week 1 status: complete.** All go/no-go items passed (Jev access; Qwen resumes saved prefixes;
 Jev's typed choices execute end to end). Open risks for Week 2: weak verifier, premature ANSWER,
 rare BRANCH, B1 sets a high bar (+6 pts at 2× tokens).
+
+## Exploratory benchmark run on test sets (2026-11-08) — test data now SEEN
+
+Requested by the project owner before the Week 2 freeze: current systems **B0b, B1, B2** on
+**MATH-500 (all 500), AIME 2024 (30), Game of 24 (ToT test rows 900–999), GPQA Diamond (198, once HF
+access is granted)**. Manifests: `data/splits/{math500_seen,aime2024_seen,game24_test,gpqa_diamond_seen}.json`.
+Rules: these results are **exploratory** and must be disclosed as pre-freeze in the paper; no prompt,
+budget, rule or action change may be selected using them (dev data only). Final Week 3 numbers are
+re-run under the frozen configuration.
+Budgets: MATH-500 / Game24 / GPQA use the standard configs (B0b 4096; B1 4096 per path; B2 6144 total,
+4096 per path). AIME 2024 uses `--path-tokens 8192` for all three (B0b 8192; B1 8192 per path;
+B2 12288 total, 8192 per path) because AIME needs longer reasoning.
+
+### Results — exploratory pre-freeze benchmark (test sets, SEEN) — 2026-11-08
+
+Run log: `results/logs/benchmark_seen.log`. 0 executor errors across all 12 runs. Jev total ≈ $0.24.
+
+| Benchmark (n) | B0b | B1 (2 paths) | B2 (Jev, no memory) |
+|---|---|---|---|
+| MATH-500 (500) | 82.8% [79.2, 85.9] · 905 tok | 82.8% [79.2, 85.9] · 1,753 tok | 77.4% [73.5, 80.8] · 912 tok |
+| AIME 2024 (30), 8192/path | 30.0% [16.7, 47.9] · 4,171 tok | 36.7% [21.9, 54.5] · 6,697 tok | 23.3% [11.8, 40.9] · 4,883 tok |
+| Game of 24 (100) | 56.0% [46.2, 65.3] · 1,940 tok | 61.0% [51.2, 70.0] · 4,344 tok | 60.0% [50.2, 69.1] · 3,213 tok |
+| GPQA Diamond (198) | 46.0% [39.2, 52.9] · 1,476 tok | 44.4% [37.7, 51.4] · 3,011 tok | 33.8% [27.6, 40.7] · 1,860 tok |
+
+Observations:
+- **B2 (Jev, no memory) is below B0b on MATH-500 (−5.4), AIME (−6.7, n=30), GPQA (−12.2)**; it is
+  close to B1 on Game24 at ~25% fewer tokens. Consistent with MATH-dev (B2 78.0% vs B0b 80.0%).
+- **B1 gives no gain on MATH-500** (82.8% = B0b) despite +6 on MATH-dev — the dev gain did not transfer;
+  small gains on AIME/Game24 are within noise.
+- **GPQA B2 diagnosis:** (1) the ANSWER injection (`Therefore, the final answer is $\boxed{`) is
+  math-specific — 21/120 GPQA finalizations wrote a value instead of a letter, all graded wrong;
+  (2) Jev chose VERIFY 488 times and the checker said INCORRECT 268 times (55%), injecting "let me fix
+  it" notes into mostly-correct reasoning. 22 of B2's 42 losses vs B0b ended by a voluntary ANSWER.
+- Game24 is call-heavy for stepwise methods (many one-line paragraphs): B1 took 40 min wall.
+- AIME: 2-path runs at 8192/path saturate the 16 GB GPU KV cache (B1 41 min); B0b truncated 8/30.
+
+Implications (fixes must be validated on dev data, not on these test results):
+- Make ANSWER finalization format-aware (task-specific answer stem, e.g. "the correct choice is
+  $\boxed{" for multiple choice) — a generic bug fix, disclosed.
+- The verifier is unreliable in both directions (misses planted math errors; flags 55% of GPQA steps):
+  it is the top pre-freeze fix, together with the premature-ANSWER rule.

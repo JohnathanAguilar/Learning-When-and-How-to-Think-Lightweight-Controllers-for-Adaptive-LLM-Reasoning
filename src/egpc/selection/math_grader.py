@@ -61,9 +61,113 @@ class MathGrader:
         return self.grade(a, b)[0] or self.grade(b, a)[0]
 
 
+_FRAC = re.compile(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}")
+
+
+def game24_normalize(expr: str) -> str:
+    s = expr
+    for a, b in (("\\times", "*"), ("\\cdot", "*"), ("\\div", "/"), ("×", "*"), ("÷", "/"), ("−", "-"),
+                 ("\\left", ""), ("\\right", ""), ("$", "")):
+        s = s.replace(a, b)
+    s = re.sub(r"\\text\{[^}]*\}", "", s)
+    prev = None
+    while prev != s:                                   # \frac{a}{b} -> (a)/(b), innermost first
+        prev, s = s, _FRAC.sub(r"(\1)/(\2)", s)
+    s = s.replace("{", "(").replace("}", ")").replace("[", "(").replace("]", ")")
+    if "=" in s:                                       # "expr = 24" or "24 = expr"
+        sides = [x.strip() for x in s.split("=") if x.strip()]
+        s = next((x for x in sides if x.replace(" ", "") != "24"), sides[0] if sides else "")
+    return s.strip()
+
+
+def game24_check(expr: str | None, numbers: str | None = None) -> tuple[bool, str]:
+    """Valid iff only + - * / and parentheses over integers, uses exactly `numbers` (if given), equals 24."""
+    import ast
+    from fractions import Fraction
+
+    if not expr:
+        return False, "no_answer"
+    try:
+        tree = ast.parse(game24_normalize(expr), mode="eval")
+    except SyntaxError:
+        return False, "unparseable"
+    used: list[int] = []
+
+    def ev(node):
+        if isinstance(node, ast.Expression):
+            return ev(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
+            used.append(node.value)
+            return Fraction(node.value)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):
+            a, b = ev(node.left), ev(node.right)
+            if isinstance(node.op, ast.Add):
+                return a + b
+            if isinstance(node.op, ast.Sub):
+                return a - b
+            if isinstance(node.op, ast.Mult):
+                return a * b
+            return a / b
+        raise ValueError(type(node).__name__)
+
+    try:
+        value = ev(tree)
+    except ZeroDivisionError:
+        return False, "division_by_zero"
+    except ValueError as exc:
+        return False, f"disallowed:{exc}"
+    if numbers is not None and sorted(used) != sorted(int(x) for x in numbers.split()):
+        return False, "wrong_numbers"
+    return value == 24, ("ok" if value == 24 else "not_24")
+
+
+class Game24Grader:
+    name = "game24_check"
+
+    def extract(self, text: str | None) -> str | None:
+        return MathGrader().extract(text)
+
+    def grade(self, pred: str | None, gold: str) -> tuple[bool, str]:
+        ok, why = game24_check(pred, gold)
+        return ok, f"game24:{why}"
+
+    def equivalent(self, a: str | None, b: str | None) -> bool:
+        """Two answers agree if both are valid 24-expressions over the same multiset of numbers."""
+        if a is None or b is None:
+            return False
+        if game24_normalize(a).replace(" ", "") == game24_normalize(b).replace(" ", ""):
+            return True
+        nums = [re.findall(r"\d+", game24_normalize(x)) for x in (a, b)]
+        return (sorted(nums[0]) == sorted(nums[1]) and game24_check(a, " ".join(nums[0]))[0]
+                and game24_check(b, " ".join(nums[1]))[0])
+
+
+class ChoiceGrader:
+    """Multiple choice (GPQA): the boxed answer must name one letter A-D."""
+    name = "choice_letter"
+
+    def extract(self, text: str | None) -> str | None:
+        boxed = MathGrader().extract(text)
+        if boxed is None:
+            return None
+        inner = re.sub(r"\\text(bf)?\{([^}]*)\}", r"\2", boxed)
+        m = re.findall(r"\b([ABCD])\b", inner.upper())
+        return m[0] if len(set(m)) == 1 else (m[0] if m and len(inner.strip()) <= 4 else None)
+
+    def grade(self, pred: str | None, gold: str) -> tuple[bool, str]:
+        return (pred is not None and pred == gold.strip().upper()), "choice"
+
+    def equivalent(self, a: str | None, b: str | None) -> bool:
+        return a is not None and a == b
+
+
 def grader_for(kind: str):
-    if kind == "gsm8k":
+    if kind in ("gsm8k", "aime2024"):
         return GSM8KGrader()
     if kind in ("math_train", "math500"):
         return MathGrader()
+    if kind == "game24":
+        return Game24Grader()
+    if kind == "gpqa_diamond":
+        return ChoiceGrader()
     raise ValueError(f"no grader for dataset kind {kind!r}")

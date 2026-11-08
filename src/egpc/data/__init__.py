@@ -17,4 +17,13 @@ def load_problems(dcfg: dict[str, Any], cache_dir: str = "data/raw") -> list[Pro
     if kind == "math500":
         from egpc.data.math_dataset import load_math500
         return load_math500(cache_dir=cache_dir)
+    if kind == "aime2024":
+        from egpc.data.benchmarks import load_aime2024
+        return load_aime2024(cache_dir=cache_dir)
+    if kind == "game24":
+        from egpc.data.benchmarks import load_game24
+        return load_game24()
+    if kind == "gpqa_diamond":
+        from egpc.data.benchmarks import load_gpqa_diamond
+        return load_gpqa_diamond(cache_dir=cache_dir)
     raise ValueError(f"unknown dataset kind {kind!r}")
