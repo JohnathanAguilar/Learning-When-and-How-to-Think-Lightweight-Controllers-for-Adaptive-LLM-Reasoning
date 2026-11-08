@@ -48,6 +48,23 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
             "uncached_prompt_tokens_total": sum(r["uncached_prompt_tokens"] for r in ok),
             "step_end_counts": dict(Counter(e for r in ok for e in r.get("step_ends", []))),
         })
+    if any("selector" in r for r in records):
+        out["selector_cases"] = dict(Counter(r["selector"]["case"] for r in records if r.get("selector")))
+        out["n_paths_counts"] = dict(Counter(r.get("n_paths", 1) for r in records))
+        acts = Counter()
+        for r in records:
+            acts.update(r.get("policy_actions", {}))
+        out["policy_action_counts"] = dict(acts)
+        ver = [v for r in records for v in r.get("verify", [])]
+        if ver:
+            out["verify_n"] = len(ver)
+            out["verify_parse_rate"] = sum(v["parse_ok"] for v in ver) / len(ver)
+            out["verify_verdicts"] = dict(Counter(v["verdict"] for v in ver))
+        ans = [a for r in records for a in r.get("answer_actions", [])]
+        if ans:
+            out["answer_actions_n"] = len(ans)
+            out["answer_forced_n"] = sum(a["forced"] for a in ans)
+            out["answer_closed_rate"] = sum(a["closed"] for a in ans) / len(ans)
     if any("level" in r for r in records):
         by = defaultdict(list)
         for r in records:

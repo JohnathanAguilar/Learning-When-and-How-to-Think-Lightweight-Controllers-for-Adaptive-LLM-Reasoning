@@ -1,0 +1,30 @@
+name: action_audit
+method: stepwise
+policy: schedule              # scripted, for auditing the actions only (not a reported method)
+schedule: {1: VERIFY, 2: BRANCH, 4: ANSWER}   # n-th controller decision on path 0
+schedule_paths: [0]
+description: Exercises VERIFY, BRANCH, ANSWER and the answer selector on real states for manual audit.
+prompt_file: prompts/baselines/standard_cot.txt
+stepwise:
+  step_tokens: 120
+  paragraph_max_tokens: 512
+  stop: ["\n\n"]
+actions:
+  aux_temperature: 0.0
+  verify_max_tokens: 256
+  answer_max_tokens: 48
+  selector_max_tokens: 512
+  branch_mode: resample
+budget:
+  max_completion_tokens: 6144
+  max_steps_per_path: 64
+  max_decisions_per_path: 8
+  max_paths: 2
+  fork_budget: 1
+executor:
+  enable_thinking: false
+  sampling:
+    temperature: 0.7
+    top_p: 0.8
+    top_k: 20
+  max_tokens: 4096

@@ -59,13 +59,28 @@ def test_controller_view_shape():
     assert v["current_checkpoint_ids"] == [0, 1, 2] and v["remaining_budget_tokens"] == 900
 
 
-@pytest.mark.parametrize("n,expected", [
-    (0, ["CONTINUE", "ANSWER"]),
-    (1, ["CONTINUE", "VERIFY", "BRANCH", "ANSWER"]),
-    (2, ["CONTINUE", "VERIFY", "BACKTRACK", "BRANCH", "ANSWER"]),
+ALL5 = ["CONTINUE", "VERIFY", "BACKTRACK", "BRANCH", "ANSWER"]
+
+
+@pytest.mark.parametrize("n,enabled,expected", [
+    (0, None, ["CONTINUE", "ANSWER"]),
+    (1, None, ["CONTINUE", "VERIFY", "BRANCH", "ANSWER"]),
+    (2, None, ["CONTINUE", "VERIFY", "BRANCH", "ANSWER"]),            # BACKTRACK masked by default
+    (2, ALL5, ["CONTINUE", "VERIFY", "BACKTRACK", "BRANCH", "ANSWER"]),
+    (2, ["CONTINUE", "VERIFY", "ANSWER"], ["CONTINUE", "VERIFY", "ANSWER"]),  # A1: BRANCH masked
 ])
-def test_eligibility_by_progress(n, expected):
-    assert [a.value for a in eligible_actions(mk_state(n), 0, Budget())] == expected
+def test_eligibility_by_progress_and_mask(n, enabled, expected):
+    b = Budget(enabled_actions=enabled) if enabled else Budget()
+    assert [a.value for a in eligible_actions(mk_state(n), 0, b)] == expected
+
+
+def test_verify_needs_new_reasoning_and_per_path_cap():
+    st = mk_state(2)
+    st.path(0).steps.append(Step(idx=2, text="(Check)\n\n", origin="VERIFY"))
+    assert Action.VERIFY not in eligible_actions(st, 0, Budget())
+    b = Budget(max_path_tokens=50)
+    b.charge(50, path_id=0)
+    assert eligible_actions(st, 0, b) == [Action.ANSWER] and b.remaining_for(1) == 50
 
 
 def test_eligibility_limits():

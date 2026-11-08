@@ -95,3 +95,44 @@ joined steps == generated text in all records.
 
 Follow-ups: tune `step_tokens` (e.g. 80–100) on dev if more decision points are wanted
 (`max_decisions_per_path: 8` already caps long solutions); report cost as completion + uncached prompt tokens.
+
+## Week 1 — Action audit rules (pre-registered 2026-11-08, before the run)
+
+`configs/methods/action_audit.yaml` (scripted: decision 1 VERIFY, 2 BRANCH, 4 ANSWER on path 0) on the
+first 30 MATH-dev items. Pass if: verifier verdict parse rate ≥ 95%; ANSWER finalizations (chosen or
+budget-forced) produce a closed, extractable \boxed{} ≥ 95%; 0 executor errors; selector always returns
+one of the candidate answers. Then hand-audit 10 VERIFY outputs, 5 branches, 5 ANSWER finalizations.
+The audit's accuracy is NOT a method result (ANSWER at decision 4 truncates reasoning on purpose).
+
+## Week 1 — Actions, answer selector, B1 (2026-11-08)
+
+**Action audit: PASS** (`results/runs/20261108-174456_action_audit_math`, 30 MATH-dev, scripted policy).
+Verdict parse 100% (30/30); ANSWER closed/extractable 100% (22: 20 chosen, 2 budget-forced); 0 errors;
+selector always returned a candidate (agree 18, judged 12); all 30 problems branched (2 paths).
+Live `scripts/smoke_test.py --actions`: 15/15 PASS. 87 offline tests pass.
+
+**B1 fixed two-path (`results/runs/20261108-174615_b1_fixed_parallel_math`, 150 MATH-dev):**
+
+| | Accuracy [Wilson 95%] | Mean completion tokens | Wall clock |
+|---|---|---|---|
+| B0b (single call) | 80.0% [72.9, 85.6] | 988 | 148 s |
+| Stepwise CONTINUE-only | 80.7% [73.6, 86.2] | 952 | 186 s |
+| **B1 (2 paths + selector)** | **86.0%** [79.5, 90.7] | 1,973 | 337 s |
+
+Path 0 alone 81.3%, path 1 alone 78.7%, oracle (either path correct) 90.7%. Paths agreed on 108/150;
+42 went to the judge: 32 had exactly one correct path and the judge picked it in 25 (78%); the other 10
+had both paths wrong (genuine disagreements — no missed equivalences). By level: L5 69% (B0b 62%).
+B1 = +6.0 points over B0b at ~2× generated tokens — the bar adaptive methods must beat per token.
+
+**Findings to carry forward:**
+- **VERIFY is close to a rubber stamp.** Audit: 30/30 CORRECT (all on step 0, mostly problem restatement).
+  Probe (`scripts/probe_verifier.py`, 20 real step-2 states from the B1 run, clean vs one planted wrong
+  number): detected 3/20 planted errors (15%), false alarm 1/20 (5%). Some planted numbers may not be
+  load-bearing, but clear errors (wrong discriminant, expansion) were passed. Before relying on VERIFY
+  (and BACKTRACK, which depends on it): try a stronger checker (recompute-the-step prompt, thinking-mode
+  checker, or step shown in isolation) and re-run the probe. Decide before the Week 2 freeze.
+- **BRANCH by plain resampling adds little late in short solutions:** in the audit, branches at
+  checkpoint 2 of easy problems produced near-identical continuations. B1's gain comes from independent
+  paths from checkpoint 0. Consider `branch_mode: steer` or earlier branch points; matters for H3.
+- ANSWER finalization bug found in audit and fixed: when the model writes `\boxed{2(a+b+c)} = … = \boxed{2}`
+  the last complete box is now used (regression test added).

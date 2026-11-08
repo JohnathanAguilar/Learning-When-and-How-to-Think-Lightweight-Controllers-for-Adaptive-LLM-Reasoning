@@ -1,0 +1,13 @@
+Two candidate solutions to the same math problem reach different final answers. Decide which final answer is correct.
+
+Problem:
+<<PROBLEM>>
+
+Solution A (final answer: <<ANSWER_A>>):
+<<SOLUTION_A>>
+
+Solution B (final answer: <<ANSWER_B>>):
+<<SOLUTION_B>>
+
+Check the key steps of both solutions. Then reply with one line:
+CHOICE: <A or B>

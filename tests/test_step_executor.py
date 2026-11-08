@@ -4,28 +4,10 @@ import pytest
 
 from egpc.actions import Action
 from egpc.budget import Budget
-from egpc.executor.llm_client import Generation, render_header
+from egpc.executor.llm_client import render_header
 from egpc.executor.step_executor import ExecutorError, StepExecutor, continue_only, prompt_sha1
 from egpc.state import ReasoningState
-
-
-class FakeClient:
-    """Replays scripted paragraphs: (text, tokens, how) with how in {'stop','eos','length'}."""
-
-    def __init__(self, script):
-        self.script = list(script)
-        self.prompts, self.seeds, self.max_tokens = [], [], []
-
-    async def complete(self, prompt, *, max_tokens, stop=None, seed=None, include_stop=True):
-        self.prompts.append(prompt)
-        self.seeds.append(seed)
-        self.max_tokens.append(max_tokens)
-        if not self.script:
-            return Generation("", "", None, 0, 0, 0.0, error="script exhausted")
-        text, tok, how = self.script.pop(0)
-        finish, stop_reason = {"stop": ("stop", "\n\n"), "eos": ("stop", None), "length": ("length", None)}[how]
-        return Generation(text, "", finish, len(prompt), tok, 0.01, cached_tokens=len(prompt) // 2,
-                          stop_reason=stop_reason)
+from tests.fakes import FakeClient
 
 
 def new_state():
@@ -58,12 +40,15 @@ def test_eos_finishes_path():
     assert step.end == "eos" and st.path(0).finished and st.path(0).finish_reason == "eos"
 
 
-def test_budget_caps_max_tokens_and_ends_path():
-    fc = FakeClient([("a\n\n", 60, "stop"), ("bbb", 40, "length")])
-    st, b = new_state(), Budget(max_completion_tokens=100)
+def test_budget_exhaustion_forces_answer_from_reserve():
+    fc = FakeClient([("a\n\n", 60, "stop"), ("bbb", 40, "length"), ("\\frac{1}{2}}", 6, "stop")])
+    st, b = new_state(), Budget(max_completion_tokens=100, answer_reserve_tokens=64)
     run(StepExecutor(fc, {"step_tokens": 500}).run_until_done(st, 0, b, continue_only, seed=0))
-    assert fc.max_tokens == [100, 40]
-    assert st.path(0).finished and st.path(0).finish_reason == "budget"
+    assert fc.max_tokens == [100, 40, 48]                     # last call: finalization from the reserve
+    p = st.path(0)
+    assert p.finished and p.finish_reason == "budget_forced"
+    assert p.prefix().endswith("Therefore, the final answer is $\\boxed{\\frac{1}{2}}$")
+    assert b.used_completion_tokens == 100 and b.reserve_used == 6
     assert st.action_log[-1]["action"] == "ANSWER" and st.action_log[-1]["forced"]
 
 

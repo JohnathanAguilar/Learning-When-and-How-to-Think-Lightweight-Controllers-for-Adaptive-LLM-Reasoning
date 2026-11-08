@@ -1,0 +1,1 @@
+# BACKTRACK is Stage B (plan §2.3): masked until checkpoint rollback targets are validated.

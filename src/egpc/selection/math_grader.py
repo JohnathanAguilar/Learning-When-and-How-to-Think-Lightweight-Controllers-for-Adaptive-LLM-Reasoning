@@ -16,12 +16,15 @@ class GSM8KGrader:
     def grade(self, pred: str | None, gold: str) -> tuple[bool, str]:
         return is_correct(pred, gold), "numeric"
 
+    def equivalent(self, a: str | None, b: str | None) -> bool:
+        return a is not None and b is not None and is_correct(a, b)
+
 
 def normalize_latex(s: str) -> str:
     """Conservative string normalization used only when math-verify cannot parse an answer."""
     s = re.sub(r"\\text\{([^}]*)\}", r"\1", s)
     for a, b in (("\\dfrac", "\\frac"), ("\\tfrac", "\\frac"), ("\\left", ""), ("\\right", ""),
-                 ("\\!", ""), ("\\,", ""), ("\;", ""), ("^\\circ", ""), ("^{\\circ}", ""),
+                 ("\\!", ""), ("\\,", ""), ("\\;", ""), ("^\\circ", ""), ("^{\\circ}", ""),
                  ("\\%", ""), ("$", "")):
         s = s.replace(a, b)
     return re.sub(r"\s+", "", s).rstrip(".").lower()
@@ -50,6 +53,12 @@ class MathGrader:
         except Exception:  # noqa: BLE001 - parse/verify failures fall back, and are labelled
             pass
         return normalize_latex(pred) == normalize_latex(gold), "string_fallback"
+
+    def equivalent(self, a: str | None, b: str | None) -> bool:
+        """Symmetric answer comparison between two predictions (never uses the gold answer)."""
+        if a is None or b is None:
+            return False
+        return self.grade(a, b)[0] or self.grade(b, a)[0]
 
 
 def grader_for(kind: str):

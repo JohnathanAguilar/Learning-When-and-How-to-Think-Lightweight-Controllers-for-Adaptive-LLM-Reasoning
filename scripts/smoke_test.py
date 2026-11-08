@@ -5,6 +5,7 @@ Checks: (1) our Qwen3 header == tokenizer chat template; (2) generate steps, ser
 (5) every executor call's prompt == header + exact path prefix (sha1 compare).
 
 Usage: python scripts/smoke_test.py [--problem-id mathtrain_XXXX]
+       python scripts/smoke_test.py --actions [--n 3]   # VERIFY/BRANCH/ANSWER/selector on live states
 """
 
 from __future__ import annotations
@@ -49,7 +50,11 @@ def prompts_match_prefixes(state: ReasoningState, calls: list[dict], expected_pr
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--problem-id", default=None)
+    ap.add_argument("--actions", action="store_true", help="check VERIFY/BRANCH/ANSWER/selector instead")
+    ap.add_argument("--n", type=int, default=3)
     args = ap.parse_args()
+    if args.actions:
+        return await actions_smoke(args.n)
 
     cfg = load_config("configs/methods/stepwise_fixed_policy.yaml")
     ex_cfg, method = cfg["executor"], cfg["method"]
@@ -116,6 +121,46 @@ async def main() -> int:
     print(f"\ncall log: {t} | budget used {budget.used_completion_tokens}")
     passed = all(ok for _, ok in RESULTS)
     print(f"\nSMOKE TEST: {'PASS' if passed else 'FAIL'} ({sum(ok for _, ok in RESULTS)}/{len(RESULTS)})")
+    return 0 if passed else 1
+
+
+async def actions_smoke(n: int) -> int:
+    from egpc.methods.stepwise import run_stepwise
+    from egpc.selection.math_grader import MathGrader
+
+    cfg = load_config("configs/methods/action_audit.yaml")
+    ex_cfg, method = cfg["executor"], cfg["method"]
+    ids = load_manifest("math_dev")["ids"][:n]
+    problems = {p.id: p for p in load_problems({"kind": "math_train"}) if p.id in set(ids)}
+    client, grader = ExecutorClient(ex_cfg), MathGrader()
+    for pid in ids:
+        rec = await run_stepwise(problems[pid], client, method, seed=0, grader=grader)
+        st = ReasoningState.from_dict(rec["state"])
+        tag = f"{pid}"
+        check(f"{tag}: no executor error", rec["error"] is None, str(rec["error"]))
+        v = rec["verify"]
+        check(f"{tag}: VERIFY parsed + note added", len(v) == 1 and v[0]["parse_ok"]
+              and any(s.origin == "VERIFY" for s in st.path(0).steps),
+              f"{v[0]['verdict'] if v else '-'}: {v[0]['reason'][:80] if v else ''}")
+        if rec["n_paths"] == 2:
+            p1 = st.path(1)
+            k = p1.parent[1]
+            starts = [c for c in st.call_log if c["kind"] == "CONTINUE" and c["step"] == k and c["call"] == 0]
+            check(f"{tag}: BRANCH paths start from identical prefix",
+                  len(starts) == 2 and starts[0]["prompt_sha1"] == starts[1]["prompt_sha1"]
+                  == prompt_sha1(st.header + st.path(0).prefix(k)), f"fork at checkpoint {k}")
+        else:
+            check(f"{tag}: BRANCH executed", False, "path finished before decision 2")
+        preds = [p["pred"] for p in rec["paths"]]
+        check(f"{tag}: every path has an extractable answer", all(x is not None for x in preds),
+              f"preds={preds} finish={[p['finish_reason'] for p in rec['paths']]} selector={rec['selector']['case']}")
+        logged = sum(c["completion_tokens"] for c in st.call_log)
+        check(f"{tag}: call log accounts for all tokens", logged == rec["completion_tokens"]
+              and rec["budget"]["used_completion_tokens"] + rec["budget"]["reserve_used"]
+              == sum(c["completion_tokens"] for c in st.call_log if c["kind"] != "SELECT"),
+              f"{logged} tokens, {rec['n_calls']} calls, actions={rec['policy_actions']}")
+    passed = all(ok for _, ok in RESULTS)
+    print(f"\nACTIONS SMOKE TEST: {'PASS' if passed else 'FAIL'} ({sum(ok for _, ok in RESULTS)}/{len(RESULTS)})")
     return 0 if passed else 1
 
 

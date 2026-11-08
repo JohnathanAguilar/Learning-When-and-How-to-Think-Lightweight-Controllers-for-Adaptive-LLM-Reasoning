@@ -88,6 +88,7 @@ class ExecutorClient:
             prompt_tokens=usage.prompt_tokens if usage else 0,
             completion_tokens=usage.completion_tokens if usage else 0,
             latency_s=latency,
+            cached_tokens=_cached(usage),
         )
 
     async def complete(self, prompt: str, *, max_tokens: int, stop: list[str] | None = None,

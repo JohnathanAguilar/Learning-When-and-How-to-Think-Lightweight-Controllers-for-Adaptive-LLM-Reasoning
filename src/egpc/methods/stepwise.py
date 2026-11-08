@@ -1,20 +1,22 @@
 """Stepwise methods: Qwen generates bounded steps from saved prefixes; a policy acts between steps.
 
-`policy: continue_only` is the fidelity baseline (must reproduce B0b). Jev and other controllers plug
-in as policies once the intervention actions exist.
+`policy: continue_only` is the fidelity baseline (single path) and B1 (`initial_paths: 2`).
+`policy: schedule` scripts actions for auditing. Jev and other controllers plug in as policies.
 """
 
 from __future__ import annotations
 
 import time
+from collections import Counter
 from typing import Any
 
 from egpc.budget import Budget
 from egpc.data.gsm8k import Problem
 from egpc.executor.llm_client import render_header
-from egpc.executor.step_executor import POLICIES, ExecutorError, StepExecutor
+from egpc.executor.step_executor import ExecutorError, StepExecutor, make_policy
 from egpc.methods.standard_cot import build_user_content
 from egpc.selection.math_grader import GSM8KGrader
+from egpc.selection.verifier import select_answer
 from egpc.state import ReasoningState
 
 
@@ -24,20 +26,26 @@ async def run_stepwise(problem: Problem, client: Any, method_cfg: dict[str, Any]
     state = ReasoningState(problem_id=problem.id, question=problem.question,
                            header=render_header(build_user_content(problem.question, method_cfg)))
     budget = Budget.from_cfg(method_cfg.get("budget"))
-    executor = StepExecutor(client, method_cfg.get("stepwise"))
-    policy = POLICIES[method_cfg["policy"]]
-    error = None
+    executor = StepExecutor(client, {**(method_cfg.get("stepwise") or {}), **(method_cfg.get("actions") or {})})
+    policy = make_policy(method_cfg)
+    error, selection = None, {"case": "error", "path": 0, "pred": None}
     t0 = time.perf_counter()
     try:
-        await executor.run_until_done(state, 0, budget, policy, seed)
+        await executor.run_problem(state, budget, policy, seed, initial_paths=int(method_cfg.get("initial_paths", 1)))
+        preds = {p.path_id: grader.extract(p.prefix()) for p in state.paths}
+        selection = await select_answer(client, state, preds, grader, seed, method_cfg.get("actions"))
     except ExecutorError as exc:
         error = str(exc)
     latency = time.perf_counter() - t0
-    path = state.path(0)
-    text = path.prefix()
-    pred = grader.extract(text)
+    chosen = state.path(selection["path"])
+    pred = selection["pred"]
     correct, grade_method = grader.grade(pred, problem.gold)
     totals = state.totals()
+    policy_actions = Counter(a["action"] for a in state.action_log if a.get("source") == "policy"
+                             and not a.get("ineligible"))
+    own = [s for p in state.paths for s in p.steps[(p.parent[1] if p.parent else 0):]]  # skip forked copies
+    verifies = [s.meta for s in own if s.origin == "VERIFY"]
+    answers = [s.meta for s in own if s.origin == "ANSWER"]
     return {
         "id": problem.id,
         "question": problem.question,
@@ -48,17 +56,28 @@ async def run_stepwise(problem: Problem, client: Any, method_cfg: dict[str, Any]
         "answer_source": "content" if pred is not None else None,
         **dict(problem.meta),
         "seed": seed,
-        "content": text,
+        "content": chosen.prefix(),
         "reasoning": "",
-        "finish_reason": path.finish_reason,
-        "truncated": path.finish_reason in ("budget", "max_steps"),
+        "finish_reason": chosen.finish_reason,
+        "truncated": bool(chosen.finish_reason and chosen.finish_reason.endswith("_forced")),
         "prompt_tokens": totals["prompt_tokens"],
         "completion_tokens": totals["completion_tokens"],
         "cached_prompt_tokens": totals["cached_prompt_tokens"],
         "uncached_prompt_tokens": totals["uncached_prompt_tokens"],
         "n_calls": totals["n_calls"],
-        "n_steps": len(path.steps),
-        "step_ends": [s.end for s in path.steps],
+        "n_steps": len(chosen.steps),
+        "step_ends": [s.end for s in chosen.steps],
+        "n_paths": len(state.paths),
+        "paths": [{"path": p.path_id, "parent": p.parent, "finish_reason": p.finish_reason,
+                   "n_steps": len(p.steps), "pred": grader.extract(p.prefix()),
+                   "correct": grader.grade(grader.extract(p.prefix()), problem.gold)[0]} for p in state.paths],
+        "selector": {k: v for k, v in selection.items() if k != "judge_output"},
+        "selector_output": selection.get("judge_output"),
+        "policy_actions": dict(policy_actions),
+        "ineligible_choices": sum(1 for a in state.action_log if a.get("ineligible")),
+        "verify": [{k: m[k] for k in ("target", "verdict", "parse_ok", "reason")} for m in verifies],
+        "answer_actions": [{k: m[k] for k in ("forced", "closed", "reserve", "reason")} for m in answers
+                           if "forced" in m],
         "latency_s": round(latency, 3),
         "error": error,
         "budget": budget.to_dict(),

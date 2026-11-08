@@ -1,0 +1,2 @@
+# CONTINUE injects no text by design (plan §2.2: "no strategic redirection").
+# The executor simply samples the next step from the exact saved prefix.
