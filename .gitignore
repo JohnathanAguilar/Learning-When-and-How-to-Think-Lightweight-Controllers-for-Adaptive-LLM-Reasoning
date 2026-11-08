@@ -10,3 +10,4 @@ data/indexes/*
 results/runs/*
 results/logs/*
 !**/.gitkeep
+!data/splits/*.json

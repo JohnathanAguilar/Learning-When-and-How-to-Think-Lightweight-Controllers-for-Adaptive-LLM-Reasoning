@@ -1,10 +1,19 @@
-dataset:
-  name: openai/gsm8k
-  config: main
-  split: test
-  cache_dir: data/raw
-  limit: 50          # smoke-test size; override with --limit
-  sample: first      # "first" (first N in order) or "random" (seeded)
+dataset: gsm8k       # key into `datasets:` below; override with --dataset
+datasets:
+  gsm8k:             # pilot/dev: GSM8K *train* restricted to the dev manifest
+    kind: gsm8k
+    name: openai/gsm8k
+    config: main
+    split: train
+    ids: data/splits/gsm8k_dev.json
+  math:              # pilot/dev: MATH *train* restricted to the dev manifest
+    kind: math_train
+    split: train
+    ids: data/splits/math_dev.json
+  # Final-evaluation sets (gsm8k test / math500) are added at the Week 3 freeze, not before.
+cache_dir: data/raw
+limit: null          # null = whole manifest; override with --limit
+sample: first        # "first" (first N in order) or "random" (seeded)
 seed: 0
 results_dir: results/runs
 gpu_hourly_usd: 0.0  # set to the instance's $/hr to get a GPU cost estimate

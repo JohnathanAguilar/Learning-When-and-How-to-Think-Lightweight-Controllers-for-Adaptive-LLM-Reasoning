@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from collections import Counter, defaultdict
 from statistics import mean, median
 from typing import Any
+
+from egpc.evaluation.stats import wilson_interval
 
 
 def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
@@ -13,10 +16,14 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     ok = [r for r in records if not r.get("error")]
     comp = [r["completion_tokens"] for r in ok]
     lat = [r["latency_s"] for r in ok]
-    return {
+    k = sum(r["correct"] for r in records)
+    lo, hi = wilson_interval(k, n)
+    out = {
         "n": n,
-        "n_correct": sum(r["correct"] for r in records),
-        "accuracy": sum(r["correct"] for r in records) / n,
+        "n_correct": k,
+        "accuracy": k / n,
+        "accuracy_wilson95": [round(lo, 4), round(hi, 4)],
+        "truncation_rate": sum(bool(r.get("truncated")) for r in records) / n,
         "n_errors": n - len(ok),
         "n_truncated": sum(bool(r.get("truncated")) for r in records),
         "n_no_answer": sum(r["pred"] is None for r in records),
@@ -28,4 +35,12 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
         "completion_tokens_max": max(comp) if comp else 0,
         "latency_s_mean": mean(lat) if lat else 0,
         "latency_s_median": median(lat) if lat else 0,
+        "grade_methods": dict(Counter(r.get("grade_method", "unknown") for r in records)),
     }
+    if any("level" in r for r in records):
+        by = defaultdict(list)
+        for r in records:
+            by[r.get("level")].append(r["correct"])
+        out["accuracy_by_level"] = {str(lv): {"n": len(v), "acc": round(sum(v) / len(v), 3)}
+                                    for lv, v in sorted(by.items(), key=lambda kv: str(kv[0]))}
+    return out

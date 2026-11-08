@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 from egpc.utils.config import ROOT
 
@@ -14,6 +15,7 @@ class Problem:
     question: str
     gold: str
     gold_solution: str
+    meta: dict[str, Any] = field(default_factory=dict, compare=False, hash=False)
 
 
 def parse_gold(answer_field: str) -> str:
@@ -35,7 +37,15 @@ def load_gsm8k(split: str = "test", name: str = "openai/gsm8k", config: str = "m
     ]
 
 
-def select(problems: list[Problem], limit: int | None, sample: str = "first", seed: int = 0) -> list[Problem]:
+def select(problems: list[Problem], limit: int | None, sample: str = "first", seed: int = 0,
+           ids: list[str] | None = None) -> list[Problem]:
+    """Optionally restrict to manifest `ids` (all must exist), then take `limit` first/random."""
+    if ids is not None:
+        by_id = {p.id: p for p in problems}
+        missing = [i for i in ids if i not in by_id]
+        if missing:
+            raise KeyError(f"{len(missing)} manifest ids not in dataset, e.g. {missing[:3]}")
+        problems = [by_id[i] for i in ids]
     if limit is None or limit >= len(problems):
         return list(problems)
     if sample == "random":

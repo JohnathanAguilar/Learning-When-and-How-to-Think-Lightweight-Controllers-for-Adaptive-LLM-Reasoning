@@ -1,0 +1,3 @@
+{question}
+
+Solve this problem step by step. Write each step on its own line. At the end, put your final answer within \boxed{}.

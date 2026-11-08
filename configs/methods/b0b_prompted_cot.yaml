@@ -1,0 +1,11 @@
+name: b0b_prompted_cot
+method: prompted_cot
+description: Prompted sequential CoT - thinking disabled, explicit step-by-step prompt, no external control.
+prompt_file: prompts/baselines/standard_cot.txt
+executor:
+  enable_thinking: false
+  sampling:                   # Qwen3 non-thinking recommendation
+    temperature: 0.7
+    top_p: 0.8
+    top_k: 20
+  max_tokens: 2048            # use --max-tokens 4096 for MATH
