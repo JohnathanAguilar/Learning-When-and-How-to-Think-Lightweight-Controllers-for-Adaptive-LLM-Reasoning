@@ -78,6 +78,16 @@ async def run_stepwise(problem: Problem, client: Any, method_cfg: dict[str, Any]
         "verify": [{k: m[k] for k in ("target", "verdict", "parse_ok", "reason")} for m in verifies],
         "answer_actions": [{k: m[k] for k in ("forced", "closed", "reserve", "reason")} for m in answers
                            if "forced" in m],
+        "jev_calls": totals["jev_calls"],
+        "jev_input_tokens": totals["jev_input_tokens"],
+        "jev_cost_usd": totals["jev_cost_usd"],
+        "jev_latency_s": totals["jev_latency_s"],
+        "jev_fallbacks": sum(1 for c in state.controller_log if c.get("fallback")),
+        "controller_choices": dict(Counter(c["choice"] for c in state.controller_log if c.get("called")
+                                           and not c.get("fallback"))),
+        "controller_decisions": [{k: c.get(k) for k in ("path", "step", "choice", "confidence", "eligible")}
+                                 | {"p_answer": (c.get("probabilities") or {}).get("ANSWER")}
+                                 for c in state.controller_log if c.get("called")],
         "latency_s": round(latency, 3),
         "error": error,
         "budget": budget.to_dict(),

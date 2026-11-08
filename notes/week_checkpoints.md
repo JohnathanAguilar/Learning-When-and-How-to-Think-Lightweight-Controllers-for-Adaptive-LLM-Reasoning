@@ -136,3 +136,46 @@ B1 = +6.0 points over B0b at ~2× generated tokens — the bar adaptive methods 
   paths from checkpoint 0. Consider `branch_mode: steer` or earlier branch points; matters for H3.
 - ANSWER finalization bug found in audit and fixed: when the model writes `\boxed{2(a+b+c)} = … = \boxed{2}`
   the last complete box is now used (regression test added).
+
+## Week 1 — B2 (Jev, no memory) pilot rules (pre-registered 2026-11-08, before the run)
+
+`configs/methods/b2_jev_adaptive.yaml` on the first 30 MATH-dev items. Go if: ≥ 99% of Jev decisions
+valid/in-set; Jev fallback rate ≤ 2%; 0 executor errors; Jev latency < 10% of summed problem latency.
+Report action mix (overall / by step), branch rate, ANSWER timing and accuracy, Jev cost; hand-audit 10
+decision traces. No controller mitigations are applied (premature ANSWER etc. is measured, not fixed).
+Then run all 150 MATH-dev and compare with B0b 80.0%, CONTINUE-only 80.7%, B1 86.0%.
+
+## Week 1 — B2 (Jev, no memory) result (2026-11-08): pipeline GO; no gain over baselines
+
+Pilot (30 MATH-dev, `results/runs/20261108-180239_b2_jev_adaptive_math`): **PASS** — 113/113 Jev
+decisions valid, 0 fallbacks, 0 errors, Jev latency 7.1% of problem latency.
+
+Full run (150 MATH-dev, `results/runs/20261108-180324_b2_jev_adaptive_math`):
+
+| MATH-dev (150) | Accuracy [Wilson 95%] | Mean / median tokens | Wall |
+|---|---|---|---|
+| B0b | 80.0% [72.9, 85.6] | 988 / — | 148 s |
+| Stepwise CONTINUE-only | 80.7% [73.6, 86.2] | 952 / 594 | 186 s |
+| B1 (2 paths + selector) | 86.0% [79.5, 90.7] | 1,973 | 337 s |
+| **B2 (Jev, no memory)** | **78.0%** [70.7, 83.9] | 1,013 / 533 | 199 s |
+
+Paired vs CONTINUE-only: B2-only correct 7, CONTINUE-only correct 11 (difference within noise).
+Paired vs B1: 5 vs 17. Jev: 753 calls (5.0/problem), $0.031 total, 0 fallbacks, 3.8% of latency.
+Choices: CONTINUE 602, VERIFY 63, ANSWER 76, BRANCH 12 (branch rate 8%).
+
+Findings:
+- **Premature ANSWER is B2's main failure mode.** 72 voluntary ANSWERs came before the model had boxed
+  an answer; vs CONTINUE-only on the same problems B2 lost 10 and gained 4 (net −6 ≈ the whole gap).
+  Median tokens fall (533 vs 594) but accuracy does not improve.
+- **VERIFY on real states fires more INCORRECT** (27/63) than on the planted-error probe — it's not
+  silent, but its precision is unknown (some flagged problems still ended correct). Mean tokens rise
+  (1,013) because verifier calls and post-verification rework are charged to the budget.
+- **Jev does branch on real MATH states** (12/150), unlike the feasibility check; too rare to matter.
+- This is the expected no-memory baseline: B2 ≈ CONTINUE-only < B1. The paper's question is whether
+  question-level (B3) or state-level (M) retrieved experience improves on B2 — Week 2.
+- Any mitigation (e.g. minimum steps or a "final value computed" condition before ANSWER) must be chosen
+  on dev only and applied to every controller (B2/B3/M/A2) identically.
+
+**Week 1 status: complete.** All go/no-go items passed (Jev access; Qwen resumes saved prefixes;
+Jev's typed choices execute end to end). Open risks for Week 2: weak verifier, premature ANSWER,
+rare BRANCH, B1 sets a high bar (+6 pts at 2× tokens).

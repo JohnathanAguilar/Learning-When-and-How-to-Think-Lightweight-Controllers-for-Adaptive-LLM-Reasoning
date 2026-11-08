@@ -47,6 +47,9 @@ def make_policy(method_cfg: dict[str, Any]) -> Policy:
         return continue_only
     if name == "schedule":
         return schedule_policy(method_cfg["schedule"], tuple(method_cfg.get("schedule_paths", [0])))
+    if name == "jev":
+        from egpc.controller.jev_controller import make_jev_policy   # lazy: offline runs need no key
+        return make_jev_policy(method_cfg.get("controller"))
     raise ValueError(f"unknown policy {name!r}")
 
 

@@ -48,7 +48,8 @@ def test_serialization_round_trip():
     assert back.to_dict() == st.to_dict()
     assert back.path(1).parent == (0, 1) and isinstance(back.path(0).steps[0], Step)
     assert back.totals() == {"n_calls": 1, "completion_tokens": 7, "prompt_tokens": 5,
-                             "cached_prompt_tokens": 3, "uncached_prompt_tokens": 2}
+                             "cached_prompt_tokens": 3, "uncached_prompt_tokens": 2,
+                             "jev_calls": 0, "jev_input_tokens": 0, "jev_cost_usd": 0, "jev_latency_s": 0}
 
 
 def test_controller_view_shape():

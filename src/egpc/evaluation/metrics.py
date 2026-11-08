@@ -65,6 +65,23 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
             out["answer_actions_n"] = len(ans)
             out["answer_forced_n"] = sum(a["forced"] for a in ans)
             out["answer_closed_rate"] = sum(a["closed"] for a in ans) / len(ans)
+    if any(r.get("jev_calls") for r in records):
+        calls = sum(r.get("jev_calls", 0) for r in records)
+        choices = Counter()
+        for r in records:
+            choices.update(r.get("controller_choices", {}))
+        out.update({
+            "jev_calls_total": calls,
+            "jev_calls_mean": calls / n,
+            "jev_cost_usd_total": round(sum(r.get("jev_cost_usd", 0.0) for r in records), 6),
+            "jev_input_tokens_total": sum(r.get("jev_input_tokens", 0) for r in records),
+            "jev_latency_share": round(sum(r.get("jev_latency_s", 0.0) for r in ok)
+                                       / max(1e-9, sum(r["latency_s"] for r in ok)), 4),
+            "jev_fallbacks_total": sum(r.get("jev_fallbacks", 0) for r in records),
+            "jev_fallback_rate": sum(r.get("jev_fallbacks", 0) for r in records) / calls if calls else 0.0,
+            "controller_choice_counts": dict(choices),
+            "branch_rate": sum(1 for r in records if r.get("n_paths", 1) > 1) / n,
+        })
     if any("level" in r for r in records):
         by = defaultdict(list)
         for r in records:
