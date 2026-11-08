@@ -1,0 +1,11 @@
+name: b0a_native_cot
+method: native_cot
+description: Native sequential CoT - Qwen3 thinking mode enabled, no external control.
+prompt_suffix: "Please reason step by step, and put your final answer within \\boxed{}."
+executor:
+  enable_thinking: true
+  sampling:                   # Qwen3 thinking-mode recommendation
+    temperature: 0.6
+    top_p: 0.95
+    top_k: 20
+  max_tokens: 8192

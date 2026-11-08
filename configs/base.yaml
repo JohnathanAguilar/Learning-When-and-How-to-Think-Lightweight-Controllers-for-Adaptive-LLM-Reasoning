@@ -1,0 +1,10 @@
+dataset:
+  name: openai/gsm8k
+  config: main
+  split: test
+  cache_dir: data/raw
+  limit: 50          # smoke-test size; override with --limit
+  sample: first      # "first" (first N in order) or "random" (seeded)
+seed: 0
+results_dir: results/runs
+gpu_hourly_usd: 0.0  # set to the instance's $/hr to get a GPU cost estimate

@@ -1,0 +1,5 @@
+# Main (client/evaluation) environment. The vLLM server lives in its own venv: scripts/setup_vllm_env.sh
+openai>=1.40
+datasets>=2.20
+pyyaml>=6.0
+pytest>=8.0
