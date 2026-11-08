@@ -22,6 +22,19 @@ Each run writes `results/runs/<timestamp>_b0a_native_cot/` with `predictions.jso
 reasoning trace, tokens, latency, truncation), `summary.json` and `config.json`.
 Set `gpu_hourly_usd` in `configs/base.yaml` to get a GPU cost estimate.
 
+## Jev feasibility check
+
+Calls the hosted Jev (TypeSafe System One) API on partial reasoning states built from GSM8K **train**
+only and writes `results/runs/<timestamp>_jev_feasibility/{report.json,calls.jsonl}`.
+
+```bash
+cp .env.example .env            # then set JEV_API_KEY (never commit .env)
+python scripts/check_jev_access.py --n 10            # states from train reference solutions
+python scripts/check_jev_access.py --states qwen     # states from Qwen continuations (needs vLLM)
+```
+
+Model is pinned in `configs/jev.yaml` (`jev-1.14.0`). Latest result and findings: `notes/week_checkpoints.md`.
+
 ## Project Structure
 
 ```
@@ -41,21 +54,21 @@ CS269/
 │   └── methods/
 │       ├── b0a_native_cot.yaml         # thinking enabled
 │       ├── b0b_prompted_cot.yaml       # thinking disabled, step-by-step prompt
-│       ├── stepwise_fixed_policy.yaml  # fixed operation policy, no Jev
+│       ├── stepwise_fixed_policy.yaml  # fixed action policy, no Jev
 │       ├── b1_fixed_parallel.yaml
 │       ├── b2_jev_adaptive.yaml
 │       ├── b3_jev_question_memory.yaml
 │       ├── m_jev_state_memory.yaml
-│       ├── a1_state_memory_no_fork.yaml
+│       ├── a1_state_memory_no_branch.yaml
 │       ├── abl_random_memory.yaml
 │       └── abl_llm_router.yaml
-├── prompts/                          # §2.1 operator prompts, §2.4 branching/verifier
-│   ├── operations/
-│   │   ├── decompose.txt
-│   │   ├── derive.txt
-│   │   ├── calculate.txt
+├── prompts/                          # §2.2 action prompts, §2.4 branching/verifier
+│   ├── actions/                      # Jev intervention prompts (plan §2.2)
+│   │   ├── continue.txt
 │   │   ├── verify.txt
-│   │   └── conclude.txt
+│   │   ├── backtrack.txt             # Stage B / stretch
+│   │   ├── branch.txt
+│   │   └── answer.txt
 │   ├── baselines/
 │   │   └── standard_cot.txt
 │   ├── branching/
@@ -68,7 +81,7 @@ CS269/
 ├── src/egpc/                         # main package
 │   ├── __init__.py
 │   ├── state.py                      # reasoning state object
-│   ├── operations.py                 # 5-op vocabulary + FORK/CONTINUE_SINGLE
+│   ├── actions.py                    # CONTINUE/VERIFY/BACKTRACK/BRANCH/ANSWER
 │   ├── budget.py                     # token/op budgets, guardrails
 │   ├── executor/
 │   │   ├── __init__.py
@@ -85,7 +98,7 @@ CS269/
 │   │   ├── __init__.py
 │   │   ├── schema.py                 # §2.3 transition record
 │   │   ├── trajectory_builder.py
-│   │   ├── fork_trials.py            # paired fork/continue rollouts
+│   │   ├── branch_trials.py          # paired branch/continue rollouts
 │   │   ├── embeddings.py
 │   │   └── retrieval.py              # question vs state-aware indexes
 │   ├── selection/
@@ -120,7 +133,7 @@ CS269/
 │   ├── check_jev_access.py
 │   ├── smoke_test.py
 │   ├── build_memory.py
-│   ├── run_fork_trials.py
+│   ├── run_branch_trials.py
 │   ├── build_index.py
 │   ├── inspect_retrieval.py
 │   ├── run_validation.py
@@ -131,7 +144,7 @@ CS269/
 ├── tests/
 │   ├── __init__.py
 │   ├── test_state.py
-│   ├── test_operations.py
+│   ├── test_actions.py
 │   ├── test_answer_extraction.py
 │   ├── test_retrieval.py
 │   └── test_splits.py

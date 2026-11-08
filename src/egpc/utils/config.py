@@ -33,3 +33,25 @@ def load_config(method_path: str | Path) -> dict[str, Any]:
     base = _load(CONFIG_DIR / "base.yaml")
     executor = deep_merge(_load(CONFIG_DIR / "executor.yaml"), method.pop("executor", {}) or {})
     return {"base": base, "executor": executor, "method": method}
+
+
+def load_env_file(path: str | Path | None = None) -> None:
+    """Load KEY=VALUE lines from the repo .env into os.environ without overriding existing vars."""
+    import os
+
+    path = Path(path) if path else ROOT / ".env"
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip().removeprefix("export ").strip()
+        value = value.strip().strip('"').strip("'")
+        os.environ.setdefault(key, value)
+
+
+def load_yaml(name: str) -> dict[str, Any]:
+    """Load configs/<name>."""
+    return _load(CONFIG_DIR / name)

@@ -1,0 +1,13 @@
+# Jev / TypeSafe System One controller (docs: https://docs.typesafe.ai/api/system-one)
+model: jev-1.14.0            # pinned version; jev-latest is a moving alias (do not use for results)
+base_url: https://api.typesafe.ai
+api_key_env: JEV_API_KEY      # falls back to TYPESAFE_API_KEY
+timeout_s: 30
+max_retries: 4                # 429 / 529 / network errors only
+backoff_base_s: 0.5           # exponential: base * 2**attempt (+ jitter)
+backoff_max_s: 8
+long_context: false           # TypeSafe-Danger-Zone-Long-Context header; keep off (slower, less accurate)
+price_per_mtok_input: 0.042   # USD per 1M input tokens; output tokens are free (docs, Nov 2026)
+question_name: next_action
+instructions: >-
+  Choose the next action maximizing likely correctness under the remaining compute budget.
