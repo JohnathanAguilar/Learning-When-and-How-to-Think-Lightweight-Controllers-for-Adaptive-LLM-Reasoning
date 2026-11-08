@@ -17,4 +17,6 @@ exec "$VENV/bin/vllm" serve "$MODEL" \
   --max-model-len "$MAXLEN" \
   --gpu-memory-utilization "$GPUUTIL" \
   --reasoning-parser "$PARSER" \
+  --enable-prefix-caching \
+  --enable-prompt-tokens-details \
   --seed 0

@@ -37,6 +37,17 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
         "latency_s_median": median(lat) if lat else 0,
         "grade_methods": dict(Counter(r.get("grade_method", "unknown") for r in records)),
     }
+    if any("n_steps" in r for r in records):
+        steps = [r["n_steps"] for r in ok]
+        out.update({
+            "n_calls_total": sum(r["n_calls"] for r in ok),
+            "n_calls_mean": mean(r["n_calls"] for r in ok) if ok else 0,
+            "n_steps_median": median(steps) if steps else 0,
+            "n_steps_max": max(steps) if steps else 0,
+            "cached_prompt_tokens_total": sum(r["cached_prompt_tokens"] for r in ok),
+            "uncached_prompt_tokens_total": sum(r["uncached_prompt_tokens"] for r in ok),
+            "step_end_counts": dict(Counter(e for r in ok for e in r.get("step_ends", []))),
+        })
     if any("level" in r for r in records):
         by = defaultdict(list)
         for r in records:

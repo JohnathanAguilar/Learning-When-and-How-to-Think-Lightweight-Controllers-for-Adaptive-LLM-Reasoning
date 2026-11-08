@@ -20,12 +20,13 @@ from egpc.evaluation.cost_tracker import gpu_cost_usd
 from egpc.evaluation.metrics import summarize
 from egpc.executor.llm_client import ExecutorClient
 from egpc.methods.standard_cot import run_cot
+from egpc.methods.stepwise import run_stepwise
 from egpc.selection.math_grader import grader_for
 from egpc.utils.config import load_config
 from egpc.utils.logging import append_jsonl, make_run_dir, write_json
 from egpc.utils.seeding import example_seed, set_global_seed
 
-METHODS = {"native_cot": run_cot, "prompted_cot": run_cot}
+METHODS = {"native_cot": run_cot, "prompted_cot": run_cot, "stepwise": run_stepwise}
 
 
 async def main() -> int:
@@ -103,6 +104,7 @@ async def main() -> int:
         "method": method["name"],
         "model": ex["model"],
         "enable_thinking": ex["enable_thinking"],
+        "policy": method.get("policy"),
         "dataset": dkey,
         "split": d["split"],
         "manifest": d.get("ids"),

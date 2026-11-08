@@ -1,0 +1,137 @@
+"""Reasoning state: paths of steps, checkpoints, rollback/fork, and full call/action logs.
+
+Checkpoint k of a path = the prefix made of its first k steps (k = 0 is the empty prefix).
+Every executor call is logged in `call_log`; cost totals come from that log, never from the
+(possibly truncated or forked) step lists, so rolled-back or shared work is counted exactly once.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+
+@dataclass
+class Step:
+    idx: int
+    text: str
+    origin: str = "CONTINUE"          # action that produced it
+    end: str = "boundary"             # boundary | eos | forced | budget
+    n_paragraphs: int = 0
+    n_calls: int = 0
+    completion_tokens: int = 0
+    prompt_tokens: int = 0
+    cached_tokens: int = 0
+    meta: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class ReasoningPath:
+    path_id: int
+    steps: list[Step] = field(default_factory=list)
+    parent: tuple[int, int] | None = None   # (parent path_id, checkpoint it was forked at)
+    finished: bool = False
+    finish_reason: str | None = None          # eos | budget | max_steps | answer
+
+    def prefix(self, upto: int | None = None) -> str:
+        return "".join(s.text for s in self.steps[:upto])
+
+    def checkpoint_ids(self) -> list[int]:
+        return list(range(len(self.steps) + 1))
+
+    def truncate_to(self, k: int) -> list[Step]:
+        """Roll back to checkpoint k; returns the removed steps."""
+        if not 0 <= k <= len(self.steps):
+            raise ValueError(f"checkpoint {k} out of range 0..{len(self.steps)}")
+        removed, self.steps = self.steps[k:], self.steps[:k]
+        self.finished, self.finish_reason = False, None
+        return removed
+
+    def fork(self, k: int, new_id: int) -> "ReasoningPath":
+        """New path sharing this path's first k steps (an alternative continuation from checkpoint k)."""
+        if not 0 <= k <= len(self.steps):
+            raise ValueError(f"checkpoint {k} out of range 0..{len(self.steps)}")
+        return ReasoningPath(path_id=new_id, steps=copy.deepcopy(self.steps[:k]), parent=(self.path_id, k))
+
+
+@dataclass
+class ReasoningState:
+    problem_id: str
+    question: str
+    header: str                                # fully rendered chat header ending at the assistant turn
+    paths: list[ReasoningPath] = field(default_factory=lambda: [ReasoningPath(0)])
+    action_log: list[dict[str, Any]] = field(default_factory=list)
+    call_log: list[dict[str, Any]] = field(default_factory=list)
+    discarded: list[dict[str, Any]] = field(default_factory=list)
+
+    def path(self, path_id: int) -> ReasoningPath:
+        for p in self.paths:
+            if p.path_id == path_id:
+                return p
+        raise KeyError(path_id)
+
+    def prompt_for(self, path_id: int, upto: int | None = None) -> str:
+        return self.header + self.path(path_id).prefix(upto)
+
+    def rollback(self, path_id: int, k: int, reason: str = "") -> None:
+        removed = self.path(path_id).truncate_to(k)
+        self.discarded.append({"path": path_id, "to_checkpoint": k, "reason": reason,
+                               "steps": [asdict(s) for s in removed]})
+
+    def fork(self, path_id: int, k: int) -> ReasoningPath:
+        new = self.path(path_id).fork(k, new_id=max(p.path_id for p in self.paths) + 1)
+        self.paths.append(new)
+        return new
+
+    def log_action(self, path_id: int, action: str, **info: Any) -> None:
+        self.action_log.append({"path": path_id, "at_step": len(self.path(path_id).steps),
+                                "action": action, **info})
+
+    def previous_actions(self, path_id: int) -> list[str]:
+        return [a["action"] for a in self.action_log if a["path"] == path_id]
+
+    def controller_view(self, path_id: int, remaining_budget_tokens: int, *, recent_chars: int = 1500,
+                        memories: list[str] | None = None) -> dict[str, Any]:
+        """Compact state for the controller (same shape as the Jev feasibility check)."""
+        p = self.path(path_id)
+        trace = "".join(f"[Step {s.idx}] {s.text}" for s in p.steps)
+        return {
+            "problem": self.question,
+            "recent_trace": trace[-recent_chars:],
+            "current_checkpoint_ids": p.checkpoint_ids(),
+            "previous_actions": self.previous_actions(path_id),
+            "remaining_budget_tokens": remaining_budget_tokens,
+            "retrieved_experiences": memories or [],
+        }
+
+    def totals(self) -> dict[str, int]:
+        prompt = sum(c["prompt_tokens"] for c in self.call_log)
+        cached = sum(c["cached_tokens"] for c in self.call_log)
+        return {"n_calls": len(self.call_log),
+                "completion_tokens": sum(c["completion_tokens"] for c in self.call_log),
+                "prompt_tokens": prompt, "cached_prompt_tokens": cached,
+                "uncached_prompt_tokens": prompt - cached}
+
+    # -------------------------------------------------------------- serialization
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "ReasoningState":
+        d = copy.deepcopy(d)
+        paths = []
+        for p in d.pop("paths"):
+            steps = [Step(**s) for s in p.pop("steps")]
+            parent = p.pop("parent", None)
+            parent = tuple(parent) if parent is not None else None
+            paths.append(ReasoningPath(steps=steps, parent=parent, **p))
+        return cls(paths=paths, **d)
+
+    def to_json(self) -> str:
+        return json.dumps(self.to_dict(), ensure_ascii=False)
+
+    @classmethod
+    def from_json(cls, s: str) -> "ReasoningState":
+        return cls.from_dict(json.loads(s))

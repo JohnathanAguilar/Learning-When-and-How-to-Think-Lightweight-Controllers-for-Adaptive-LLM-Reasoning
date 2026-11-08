@@ -63,3 +63,35 @@ Caveats / follow-ups:
   on MATH (> the 10% threshold). If B0a stays in the paper, raise its budget (needs max_model_len
   > 12,288) or report it as budget-limited.
 - B0b uses only ~1k tokens on MATH, which leaves room for VERIFY/BRANCH interventions under a matched budget.
+
+## Week 1 — Stepwise executor fidelity rule (pre-registered 2026-11-08, before the run)
+
+CONTINUE-only stepwise policy (same B0b prompt/sampling, paragraph-level `/v1/completions` calls,
+steps of ≥120 tokens, 4096-token budget) on the 150 MATH-dev items must reproduce B0b:
+accuracy within **±5 points of 80.0%** and mean completion tokens within **±15% of 988**.
+Also reported: steps/problem (target median 6–10), calls, uncached prompt tokens, wall-clock overhead.
+Plus go/no-go: `scripts/smoke_test.py` resume / rollback / fork checks must all pass.
+
+## Week 1 — Stepwise executor result (2026-11-08): **PASS (go)**
+
+Smoke test (`scripts/smoke_test.py`, live server): **8/8 PASS** — header == Qwen3 chat template;
+every call's prompt == header + exact prefix (sha1); lossless serialize/reload + resume; rollback to
+checkpoint 1; fork at checkpoint 2 with independent continuations. Resume prefix 784/793 tokens cached.
+
+Fidelity (`results/runs/20261108-172531_stepwise_continue_only_math`, 150 MATH-dev):
+
+| | B0b (single call) | Stepwise CONTINUE-only | Rule |
+|---|---|---|---|
+| Accuracy | 80.0% [72.9, 85.6] | **80.7%** [73.6, 86.2] | ±5 pts ✓ |
+| Mean completion tokens | 988 | **952** (−3.7%) | ±15% ✓ |
+| Truncated (4096 budget) | 3.3% | 4.7% | — |
+| Wall clock (150 items, conc. 16) | 148 s | 186 s (+26%) | — |
+
+Paired: both correct 110, stepwise-only 11, B0b-only 10 → symmetric disagreement (sampling noise).
+Calls ≈ 44/problem; 98.9% of prompt tokens served from prefix cache (71k uncached of 6.35M).
+Steps/problem: median **5** (max 31) — below the 6–10 target; step ends: 929 boundary, 143 eos, 7 budget,
+0 forced. Hand-read 5 states: boundaries fall between paragraphs, never mid-sentence/equation;
+joined steps == generated text in all records.
+
+Follow-ups: tune `step_tokens` (e.g. 80–100) on dev if more decision points are wanted
+(`max_decisions_per_path: 8` already caps long solutions); report cost as completion + uncached prompt tokens.

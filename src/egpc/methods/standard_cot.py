@@ -15,13 +15,15 @@ from egpc.selection.math_grader import GSM8KGrader
 from egpc.utils.config import ROOT
 
 
-def build_messages(question: str, method_cfg: dict[str, Any]) -> list[dict[str, str]]:
+def build_user_content(question: str, method_cfg: dict[str, Any]) -> str:
     if method_cfg.get("prompt_file"):
         template = (ROOT / method_cfg["prompt_file"]).read_text()
-        content = template.replace("{question}", question).strip()
-    else:
-        content = f"{question}\n{method_cfg['prompt_suffix']}"
-    return [{"role": "user", "content": content}]
+        return template.replace("{question}", question).strip()
+    return f"{question}\n{method_cfg['prompt_suffix']}"
+
+
+def build_messages(question: str, method_cfg: dict[str, Any]) -> list[dict[str, str]]:
+    return [{"role": "user", "content": build_user_content(question, method_cfg)}]
 
 
 async def run_cot(problem: Problem, client: ExecutorClient, method_cfg: dict[str, Any], seed: int,
