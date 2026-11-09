@@ -192,3 +192,52 @@ def test_selector_unparseable_judge_falls_back_to_natural_finish():
     fc = FakeClient(chat_script=[("hmm, hard to say", 30)])
     sel = run(select_answer(fc, st, {0: "5", 1: "6"}, MathGrader(), seed=0))
     assert sel["case"] == "fallback" and sel["path"] == 0
+
+
+@pytest.mark.parametrize("grader_kind,stem", [
+    ("math_train", "Therefore, the final answer is $\\boxed{"),
+    ("gpqa_dev", "Therefore, the letter of the correct choice (A, B, C, or D) is $\\boxed{"),
+    ("game24", "Therefore, the final expression is $\\boxed{"),
+])
+def test_answer_uses_task_stem(grader_kind, stem):
+    from egpc.selection.math_grader import grader_for
+    g = grader_for(grader_kind)
+    assert g.answer_stem == stem
+    st = new_state(1)
+    fc = FakeClient([("B}", 2, "stop")])
+    run(answer_path(fc, st, 0, Budget(), seed=0, cfg={"answer_stem": g.answer_stem}, forced=False))
+    assert fc.prompts[0].endswith(stem) and st.path(0).prefix().endswith(stem + "B}$")
+
+
+def test_soft_answer_finishes_when_model_boxes():
+    st = new_state(2)
+    fc = FakeClient([("5 * 3 = 15, so the answer is \\boxed{15}.", 20, "eos")])
+    meta = run(answer_path(fc, st, 0, Budget(), seed=0, cfg={"answer_mode": "soft"}, forced=False))
+    p = st.path(0)
+    assert meta["soft"] and p.finish_reason == "answer" and len(fc.prompts) == 1
+    assert "Let me finish the calculation" in p.steps[-1].text and MathGrader().extract(p.prefix()) == "15"
+
+
+def test_soft_answer_falls_back_to_stem():
+    st = new_state(2)
+    fc = FakeClient([("Still working on it...", 256, "length"), ("42}", 3, "stop")])
+    run(answer_path(fc, st, 0, Budget(), seed=0, cfg={"answer_mode": "soft"}, forced=False))
+    p = st.path(0)
+    assert [s.end for s in p.steps[-2:]] == ["soft_answer", "answer"] and MathGrader().extract(p.prefix()) == "42"
+
+
+def test_forced_answer_skips_soft_finish():
+    st = new_state(2)
+    fc = FakeClient([("7}", 2, "stop")])
+    run(answer_path(fc, st, 0, Budget(), seed=0, cfg={"answer_mode": "soft"}, forced=True))
+    assert len(fc.prompts) == 1 and fc.prompts[0].endswith("$\\boxed{")
+
+
+def test_answer_min_steps_rule():
+    from egpc.budget import eligible_actions
+    b = Budget(answer_min_steps=3)
+    assert Action.ANSWER not in eligible_actions(new_state(2), 0, b)
+    assert Action.ANSWER in eligible_actions(new_state(3), 0, b)
+    done = new_state(1)
+    done.path(0).finished = True
+    assert eligible_actions(done, 0, b) == [Action.ANSWER]

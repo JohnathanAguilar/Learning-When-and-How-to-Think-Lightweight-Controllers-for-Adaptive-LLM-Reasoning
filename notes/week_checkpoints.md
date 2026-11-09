@@ -220,3 +220,77 @@ Implications (fixes must be validated on dev data, not on these test results):
   $\boxed{" for multiple choice) — a generic bug fix, disclosed.
 - The verifier is unreliable in both directions (misses planted math errors; flags 55% of GPQA steps):
   it is the top pre-freeze fix, together with the premature-ANSWER rule.
+
+## Pre-freeze fixes (started 2026-11-08) — selection rules pre-registered before any comparison
+
+Dev sets added: `gpqa_dev` (100 of the 250 GPQA-main questions not in Diamond; 0 text overlap) and
+`game24_dev` (rows 800–899). Test manifests are never used for these choices.
+
+1. **Format-aware ANSWER** (bug fix): answer stems per grader. Forced-ANSWER check (decision 2, 30 dev
+   items): Game24 30/30 parseable; GPQA 14/29 letters with "the correct choice is $\boxed{" → changed to
+   "the letter of the correct choice (A, B, C, or D) is $\boxed{" → **29/29 letters**. PASS (≥ 95%).
+2. **Verifier selection rule:** candidates V0 (current), V1 recompute (non-thinking, ≤ 512 tok), V2
+   recompute with thinking (≤ 1536 tok). Probe: 50 MATH-dev states, error planted in the number after the
+   last "=" of step 2 (clean vs planted); plus clean-only false alarms on 50 gpqa_dev states. Choose max
+   (detection − false alarm) on MATH subject to MATH FA ≤ 10%, GPQA FA ≤ 15%, mean checker tokens
+   ≤ 1,000; ties within 0.05 → cheaper. If no candidate reaches J ≥ 0.30 → VERIFY disabled in the frozen
+   action set.
+3. **ANSWER timing rule:** candidates A0 (forced stem), A1 (soft finish ≤ 256 tok, then stem), A2
+   (ANSWER needs ≥ 3 reasoning steps). B2 on MATH-dev (150), gpqa_dev (100), game24_dev (100) with the
+   selected verifier. Choose the highest mean dev accuracy; if the top two are within 1.5 points, the
+   one with fewer mean tokens.
+
+**Verifier selection result (rule applied mechanically):** logs `results/logs/probe_verifier/`,
+`results/logs/probe_verifier_selection.log`.
+
+| Candidate | MATH detection | MATH FA | J | GPQA FA (≤15%) | mean tokens MATH / GPQA (≤1000) | parse MATH / GPQA | eligible |
+|---|---|---|---|---|---|---|---|
+| V0 current | 30% | 8% | 0.22 | 18% ✗ | 39 / 39 | 98% / 96% | no |
+| V1 recompute | 38% | 6% | 0.32 | 34% ✗ | 157 / 60 | 88% / 98% | no |
+| V2 recompute + thinking | 46% | 8% | 0.38 | 10% | 938 / 1,174 ✗ | 81% / 44% | no |
+
+→ **No candidate satisfies all constraints → VERIFY is disabled in the frozen action set** (Stage A =
+CONTINUE / BRANCH / ANSWER; BACKTRACK stays masked). V2 was the near-miss: its GPQA false-alarm rate is
+low only because 56% of its GPQA outputs had no parseable verdict (thinking exhausted the limit). Not
+relaxed post hoc. Implication for the paper: the frozen Qwen3-8B cannot serve as a reliable step
+checker under a bounded cost; VERIFY/BACKTRACK are reported as a negative finding.
+
+**ANSWER-timing result on the 3 dev sets** (`results/logs/prefreeze_answer_timing.log`):
+
+| Candidate | MATH-dev | gpqa_dev | game24_dev | mean acc | mean tok | MATH early-ANSWER lost / gained vs CONTINUE-only |
+|---|---|---|---|---|---|---|
+| A0 forced stem | 78.0% | 41.0% | 70.0% | 63.0% | 1,774 | 10 / 2 |
+| A1 soft finish | 81.3% | 42.0% | 70.0% | 64.4% | 1,817 | 2 / 0 |
+| A2 min 3 steps | 74.0% | 42.0% | 67.0% | 61.0% | 1,820 | 13 / 1 |
+
+Pre-registered rule → A1 leads A0 by 1.44 pts (< 1.5) → tie-break on tokens → **A0**. Because A1 cuts
+the targeted early-ANSWER losses from 10 to 2, the project owner chose (2026-11-09) to resolve the
+near-tie with more dev data instead of overriding. **Fresh rule, written before the run:** A0 vs A1 on a
+new disjoint MATH-train slice `math_dev2` (150, stratified like math_dev; excluded from the memory pool);
+the candidate with the higher **pooled MATH accuracy over math_dev ∪ math_dev2 (300)** is frozen; an
+exact tie goes to fewer mean tokens.
+
+**Tie-break result (fresh rule):** math_dev2 — A0 119/150, A1 124/150. Pooled MATH (300): A0 236/300 = 78.7%,
+A1 246/300 = 82.0% → **A1 (soft finish) frozen.** (A1 also led on each slice by 5 problems.)
+
+## ACTION FREEZE — `configs/actions_frozen.yaml` v2026-11-09
+
+Frozen: B0b prompt + sampling; 120-token paragraph steps; actions **CONTINUE / BRANCH / ANSWER**
+(VERIFY disabled — no checker met the rule; BACKTRACK masked); ANSWER = soft finish (≤256 tok) then a
+task-specific stem (math / letter / Game24 expression); BRANCH = resample; shared answer selector; per-
+path budget 4096. All stepwise methods load it via `use_frozen_actions: true`; a differing method value
+is a load error. Week 2 memory traces must be generated against exactly this configuration.
+
+**Frozen dev reference** (`results/logs/frozen_dev_reference.log`; 0 errors; 26 pre-freeze/frozen dev
+runs checked: 0 test-manifest ids):
+
+| Dev set | B0b | B1 (2 paths) | B2 (Jev, no memory) |
+|---|---|---|---|
+| MATH-dev (150) | 80.0% [72.9, 85.6] · 997 tok | 86.7% [80.3, 91.2] · 2,017 tok | 82.0% [75.1, 87.3] · 1,076 tok |
+| gpqa_dev (100) | 38.0% [29.1, 47.8] · 1,446 tok | 46.0% [36.6, 55.7] · 2,924 tok | 46.0% [36.6, 55.7] · 1,595 tok |
+| game24_dev (100) | 58.0% [48.2, 67.2] · 1,810 tok | 70.0% [60.4, 78.1] · 3,709 tok | 68.0% [58.3, 76.3] · 2,758 tok |
+
+Frozen B2 now ≥ B0b on all three dev sets (+2.0 / +8.0 / +10.0) at roughly B0b's token cost on MATH and
+GPQA, and matches or nearly matches B1 on GPQA/Game24 with 25–45% fewer tokens; B1 still leads on MATH.
+Pre-fix B2 on MATH-dev was 78.0%. Jev branches more on Game24 (80 choices) than MATH (8).
+These are the no-memory references that B3 (question memory) and M (state memory) must beat in Week 2.

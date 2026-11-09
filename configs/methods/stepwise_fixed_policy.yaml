@@ -1,27 +1,11 @@
 name: stepwise_continue_only
 method: stepwise
 policy: continue_only
+use_frozen_actions: true      # prompt, step boundaries, actions, sampling from configs/actions_frozen.yaml
 description: >-
   Stepwise executor with a fixed CONTINUE-only policy (no interventions). Same prompt and sampling as
-  B0b; used to verify that pausing/resuming from saved prefixes does not change behaviour.
-prompt_file: prompts/baselines/standard_cot.txt
-stepwise:
-  step_tokens: 120            # a step closes at the first paragraph boundary after >=120 tokens
-  paragraph_max_tokens: 512   # one call = one paragraph; longer paragraphs are cut (end=forced)
-  stop: ["\n\n"]
-actions:
-  aux_temperature: 0.0        # budget-forced ANSWER finalization is greedy
-  answer_max_tokens: 48
+  B0b; verifies that pausing/resuming from saved prefixes does not change behaviour.
 budget:
   max_completion_tokens: 4096 # matches B0b on MATH
-  max_steps_per_path: 64
-  max_decisions_per_path: 8
-  max_paths: 2
-  fork_budget: 1
 executor:
-  enable_thinking: false
-  sampling:                   # identical to B0b
-    temperature: 0.7
-    top_p: 0.8
-    top_k: 20
   max_tokens: 4096

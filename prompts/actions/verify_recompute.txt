@@ -1,0 +1,16 @@
+You are checking one step of a partial solution to a problem.
+
+Problem:
+<<PROBLEM>>
+
+Partial solution (steps are labelled):
+<<STEPS>>
+
+Check [Step <<TARGET>>] only:
+1. Identify the key result in [Step <<TARGET>>] (for example an equation result, a substitution, or a deduction).
+2. Redo that computation or deduction yourself from the problem and the earlier steps, briefly.
+3. Compare your result with what [Step <<TARGET>>] wrote. Do not solve the rest of the problem.
+
+End with exactly two lines:
+REASON: <one short sentence; if there is an error, state the correct value>
+VERDICT: <CORRECT or INCORRECT or UNCERTAIN>

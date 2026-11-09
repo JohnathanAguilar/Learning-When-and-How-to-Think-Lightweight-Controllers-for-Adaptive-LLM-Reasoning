@@ -2,29 +2,12 @@ name: b1_fixed_parallel
 method: stepwise
 policy: continue_only
 initial_paths: 2              # two independent paths from checkpoint 0, then the shared answer selector
+use_frozen_actions: true
 description: >-
   B1 fixed two-path CoT: always two full paths (stepwise executor, no interventions) combined by the
   shared answer selector (agree / one missing / judge). Same prompt and sampling as B0b.
-prompt_file: prompts/baselines/standard_cot.txt
-stepwise:
-  step_tokens: 120
-  paragraph_max_tokens: 512
-  stop: ["\n\n"]
-actions:
-  aux_temperature: 0.0        # verifier / judge / finalization calls are greedy
-  answer_max_tokens: 48
-  selector_max_tokens: 512
 budget:
   max_completion_tokens: 8192 # two paths
   max_path_tokens: 4096       # each path gets B0b's budget
-  max_steps_per_path: 64
-  max_decisions_per_path: 8
-  max_paths: 2
-  fork_budget: 1              # used by the initial fork
 executor:
-  enable_thinking: false
-  sampling:
-    temperature: 0.7
-    top_p: 0.8
-    top_k: 20
   max_tokens: 4096

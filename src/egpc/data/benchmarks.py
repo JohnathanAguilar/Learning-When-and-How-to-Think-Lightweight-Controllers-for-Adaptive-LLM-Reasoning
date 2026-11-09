@@ -39,13 +39,12 @@ def load_game24(path: str = GAME24_CSV) -> list[Problem]:
             for i, r in enumerate(rows)]
 
 
-def load_gpqa_diamond(cache_dir: str = "data/raw", seed: int = 0) -> list[Problem]:
-    """Gated dataset (needs HF_TOKEN with accepted terms). Choices shuffled with a per-question seed."""
-    from datasets import load_dataset
+GAME24_DEV = range(800, 900)              # dev slice: closest difficulty to the test slice, disjoint
 
-    ds = load_dataset("Idavidrein/gpqa", "gpqa_diamond", split="train", cache_dir=str(ROOT / cache_dir))
+
+def _gpqa_problems(rows, id_prefix: str, seed: int) -> list[Problem]:
     out = []
-    for i, row in enumerate(ds):
+    for i, row in rows:
         options = [row["Correct Answer"], row["Incorrect Answer 1"], row["Incorrect Answer 2"],
                    row["Incorrect Answer 3"]]
         order = list(range(4))
@@ -55,6 +54,25 @@ def load_gpqa_diamond(cache_dir: str = "data/raw", seed: int = 0) -> list[Proble
         choices = "\n".join(f"({letters[j]}) {str(options[k]).strip()}" for j, k in enumerate(order))
         q = (f"{str(row['Question']).strip()}\n\n{choices}\n\n"
              "The final answer should be the letter (A, B, C, or D) of the correct choice.")
-        out.append(Problem(id=f"gpqa_diamond_{i:03d}", question=q, gold=gold, gold_solution="",
+        out.append(Problem(id=f"{id_prefix}_{i:03d}", question=q, gold=gold, gold_solution="",
                            meta={"subject": row.get("High-level domain", "")}))
     return out
+
+
+def load_gpqa_diamond(cache_dir: str = "data/raw", seed: int = 0) -> list[Problem]:
+    """Gated dataset (needs HF_TOKEN with accepted terms). Choices shuffled with a per-question seed."""
+    from datasets import load_dataset
+
+    ds = load_dataset("Idavidrein/gpqa", "gpqa_diamond", split="train", cache_dir=str(ROOT / cache_dir))
+    return _gpqa_problems(enumerate(ds), "gpqa_diamond", seed)
+
+
+def load_gpqa_main_dev(cache_dir: str = "data/raw", seed: int = 0) -> list[Problem]:
+    """Dev pool: GPQA main questions NOT in Diamond (matched on question text). Ids index into gpqa_main."""
+    from datasets import load_dataset
+
+    main = load_dataset("Idavidrein/gpqa", "gpqa_main", split="train", cache_dir=str(ROOT / cache_dir))
+    diamond = load_dataset("Idavidrein/gpqa", "gpqa_diamond", split="train", cache_dir=str(ROOT / cache_dir))
+    dq = {str(q).strip() for q in diamond["Question"]}
+    rows = [(i, r) for i, r in enumerate(main) if str(r["Question"]).strip() not in dq]
+    return _gpqa_problems(rows, "gpqa_main", seed)

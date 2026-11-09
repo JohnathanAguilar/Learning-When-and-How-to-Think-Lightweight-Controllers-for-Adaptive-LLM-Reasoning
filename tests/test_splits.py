@@ -55,3 +55,12 @@ def test_committed_dev_manifests_contain_no_test_ids(name):
     m = json.loads(path.read_text())
     assert m["split"] == "train" and m["n"] == len(set(m["ids"])) == 150
     assert not any("test" in i for i in m["ids"])
+
+
+@pytest.mark.parametrize("dev,test", [("gpqa_dev", "gpqa_diamond_seen"), ("game24_dev", "game24_test"),
+                                      ("math_dev", "math500_seen")])
+def test_dev_and_test_manifests_disjoint(dev, test):
+    d, t = SPLIT_DIR / f"{dev}.json", SPLIT_DIR / f"{test}.json"
+    if not (d.exists() and t.exists()):
+        pytest.skip("manifest not generated")
+    assert not set(json.loads(d.read_text())["ids"]) & set(json.loads(t.read_text())["ids"])

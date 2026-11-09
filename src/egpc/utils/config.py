@@ -27,9 +27,40 @@ def deep_merge(base: dict, override: dict) -> dict:
     return out
 
 
+FROZEN_ACTIONS = CONFIG_DIR / "actions_frozen.yaml"
+
+
+def _conflicts(frozen: dict, method: dict, prefix: str = "") -> list[str]:
+    """Keys a method sets to a value different from the frozen config (drift)."""
+    out = []
+    for k, v in frozen.items():
+        if k.startswith("_") or k not in method:
+            continue
+        if isinstance(v, dict) and isinstance(method[k], dict):
+            out += _conflicts(v, method[k], f"{prefix}{k}.")
+        elif method[k] != v:
+            out.append(f"{prefix}{k}: frozen={v!r} method={method[k]!r}")
+    return out
+
+
+def apply_frozen_actions(method: dict[str, Any], frozen_path: Path = FROZEN_ACTIONS) -> dict[str, Any]:
+    """Merge the frozen action implementation into a stepwise method; refuse silent drift."""
+    frozen = _load(frozen_path)
+    locked = {k: v for k, v in frozen.items() if not k.startswith("_")}
+    bad = _conflicts(locked, method)
+    if bad:
+        raise ValueError("method config overrides frozen action settings:\n  " + "\n  ".join(bad))
+    merged = deep_merge(locked, method)
+    merged["frozen_actions"] = {"path": str(frozen_path.relative_to(ROOT)), "version": frozen.get("_version")}
+    return merged
+
+
 def load_config(method_path: str | Path) -> dict[str, Any]:
-    """Return {"base": ..., "executor": ..., "method": ...} with method executor overrides applied."""
+    """Return {"base": ..., "executor": ..., "method": ...} with method executor overrides applied.
+    Methods with `use_frozen_actions: true` get configs/actions_frozen.yaml merged in (drift is an error)."""
     method = _load(Path(method_path))
+    if method.get("use_frozen_actions"):
+        method = apply_frozen_actions(method)
     base = _load(CONFIG_DIR / "base.yaml")
     executor = deep_merge(_load(CONFIG_DIR / "executor.yaml"), method.pop("executor", {}) or {})
     return {"base": base, "executor": executor, "method": method}

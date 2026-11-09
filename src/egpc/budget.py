@@ -26,6 +26,7 @@ class Budget:
     max_paths: int = 2
     fork_budget: int = 1
     answer_reserve_tokens: int = 64          # finalization allowance for budget-forced ANSWER (still costed)
+    answer_min_steps: int = 0                # A2: voluntary ANSWER needs this many reasoning steps
     enabled_actions: list[str] = field(default_factory=lambda: list(DEFAULT_ENABLED))
     used_completion_tokens: int = 0
     reserve_used: int = 0
@@ -71,7 +72,8 @@ class Budget:
         return {"max_completion_tokens": self.max_completion_tokens, "max_path_tokens": self.max_path_tokens,
                 "used_completion_tokens": self.used_completion_tokens, "reserve_used": self.reserve_used,
                 "path_used": dict(self.path_used), "forks_used": self.forks_used,
-                "decisions": dict(self.decisions), "enabled_actions": list(self.enabled_actions)}
+                "decisions": dict(self.decisions), "enabled_actions": list(self.enabled_actions),
+                "answer_min_steps": self.answer_min_steps}
 
 
 def eligible_actions(state: ReasoningState, path_id: int, budget: Budget) -> list[Action]:
@@ -90,4 +92,6 @@ def eligible_actions(state: ReasoningState, path_id: int, budget: Budget) -> lis
         ok.add(Action.BACKTRACK)
     if steps and budget.forks_used < budget.fork_budget and len(state.paths) < budget.max_paths:
         ok.add(Action.BRANCH)
+    if len(reasoning) < budget.answer_min_steps and Action.CONTINUE in ok:
+        ok.discard(Action.ANSWER)                               # A2: no voluntary ANSWER before min progress
     return [a for a in ALL_ACTIONS if a in ok and budget.is_enabled(a)]

@@ -26,7 +26,8 @@ async def run_stepwise(problem: Problem, client: Any, method_cfg: dict[str, Any]
     state = ReasoningState(problem_id=problem.id, question=problem.question,
                            header=render_header(build_user_content(problem.question, method_cfg)))
     budget = Budget.from_cfg(method_cfg.get("budget"))
-    executor = StepExecutor(client, {**(method_cfg.get("stepwise") or {}), **(method_cfg.get("actions") or {})})
+    actions_cfg = {**(method_cfg.get("actions") or {}), "answer_stem": getattr(grader, "answer_stem", None)}
+    executor = StepExecutor(client, {**(method_cfg.get("stepwise") or {}), **actions_cfg})
     policy = make_policy(method_cfg)
     error, selection = None, {"case": "error", "path": 0, "pred": None}
     t0 = time.perf_counter()
@@ -76,8 +77,10 @@ async def run_stepwise(problem: Problem, client: Any, method_cfg: dict[str, Any]
         "policy_actions": dict(policy_actions),
         "ineligible_choices": sum(1 for a in state.action_log if a.get("ineligible")),
         "verify": [{k: m[k] for k in ("target", "verdict", "parse_ok", "reason")} for m in verifies],
-        "answer_actions": [{k: m[k] for k in ("forced", "closed", "reserve", "reason")} for m in answers
+        "answer_actions": [{k: m.get(k) for k in ("forced", "closed", "reserve", "reason", "soft")} for m in answers
                            if "forced" in m],
+        "soft_answers": [{k: m.get(k) for k in ("boxed", "tokens")} for m in answers if m.get("soft") is True
+                         and "forced" not in m],
         "jev_calls": totals["jev_calls"],
         "jev_input_tokens": totals["jev_input_tokens"],
         "jev_cost_usd": totals["jev_cost_usd"],

@@ -1,37 +1,17 @@
 name: b2_jev_adaptive
 method: stepwise
 policy: jev
+use_frozen_actions: true      # actions: CONTINUE / BRANCH / ANSWER (VERIFY disabled, BACKTRACK masked)
 description: >-
-  B2: Jev (hosted, frozen, pinned jev-1.14.0) chooses CONTINUE / VERIFY / BRANCH / ANSWER at each step
-  boundary from the compact controller view, with NO retrieved memory. BACKTRACK masked (Stage B).
-prompt_file: prompts/baselines/standard_cot.txt
+  B2: Jev (hosted, frozen, pinned jev-1.14.0) chooses the next action at each step boundary from the
+  compact controller view, with NO retrieved memory.
 controller:
   jev_config: configs/jev.yaml
   recent_chars: 1500          # tail of the labelled trace shown to Jev
   memory: none                # B3 = question retrieval, M = state retrieval (Week 2)
-  max_concurrency: 8          # concurrent Jev requests across problems
-stepwise:
-  step_tokens: 120
-  paragraph_max_tokens: 512
-  stop: ["\n\n"]
-actions:
-  aux_temperature: 0.0
-  verify_max_tokens: 256
-  answer_max_tokens: 48
-  selector_max_tokens: 512
-  branch_mode: resample
+  max_concurrency: 8
 budget:                       # shared setting for B2 / B3 / M / A2
   max_completion_tokens: 6144
   max_path_tokens: 4096       # each path gets B0b's budget
-  max_steps_per_path: 64
-  max_decisions_per_path: 8
-  max_paths: 2
-  fork_budget: 1
-  enabled_actions: [CONTINUE, VERIFY, BRANCH, ANSWER]
 executor:
-  enable_thinking: false
-  sampling:
-    temperature: 0.7
-    top_p: 0.8
-    top_k: 20
   max_tokens: 4096

@@ -1,0 +1,30 @@
+name: answer_format_check
+method: stepwise
+policy: schedule              # scripted, for auditing the actions only (not a reported method)
+schedule: {2: ANSWER}               # force ANSWER mid-reasoning to test the finalization format
+schedule_paths: [0]
+description: Forces ANSWER at decision 2 to check the task-specific finalization format (dev only).
+prompt_file: prompts/baselines/standard_cot.txt
+stepwise:
+  step_tokens: 120
+  paragraph_max_tokens: 512
+  stop: ["\n\n"]
+actions:
+  aux_temperature: 0.0
+  verify_max_tokens: 256
+  answer_max_tokens: 48
+  selector_max_tokens: 512
+  branch_mode: resample
+budget:
+  max_completion_tokens: 6144
+  max_steps_per_path: 64
+  max_decisions_per_path: 8
+  max_paths: 2
+  fork_budget: 1
+executor:
+  enable_thinking: false
+  sampling:
+    temperature: 0.7
+    top_p: 0.8
+    top_k: 20
+  max_tokens: 4096

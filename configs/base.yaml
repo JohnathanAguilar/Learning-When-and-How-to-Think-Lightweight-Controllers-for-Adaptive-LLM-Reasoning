@@ -10,6 +10,18 @@ datasets:
     kind: math_train
     split: train
     ids: data/splits/math_dev.json
+  math_dev2:         # second MATH-train dev slice (A0/A1 tie-break); excluded from memory
+    kind: math_train
+    split: train
+    ids: data/splits/math_dev2.json
+  gpqa_dev:          # dev: GPQA main minus Diamond (100 sampled)
+    kind: gpqa_dev
+    split: train
+    ids: data/splits/gpqa_dev.json
+  game24_dev:        # dev: rows 800-899 (test is 900-999)
+    kind: game24
+    split: train
+    ids: data/splits/game24_dev.json
   # --- Test sets, run early as an exploratory pre-freeze benchmark (2026-11-08, logged as SEEN in
   # notes/week_checkpoints.md; no tuning on these results). ---
   math500:

@@ -9,6 +9,7 @@ from egpc.selection.answer_extraction import _last_boxed, extract_answer, is_cor
 
 class GSM8KGrader:
     name = "gsm8k_numeric"
+    answer_stem = "Therefore, the final answer is $\\boxed{"
 
     def extract(self, text: str | None) -> str | None:
         return extract_answer(text)
@@ -33,6 +34,7 @@ def normalize_latex(s: str) -> str:
 class MathGrader:
     """Extract the last \\boxed{} (raw LaTeX); check equivalence with math-verify, else string match."""
     name = "math_verify"
+    answer_stem = "Therefore, the final answer is $\\boxed{"
 
     def extract(self, text: str | None) -> str | None:
         if not text:
@@ -123,6 +125,7 @@ def game24_check(expr: str | None, numbers: str | None = None) -> tuple[bool, st
 
 class Game24Grader:
     name = "game24_check"
+    answer_stem = "Therefore, the final expression is $\\boxed{"
 
     def extract(self, text: str | None) -> str | None:
         return MathGrader().extract(text)
@@ -145,6 +148,7 @@ class Game24Grader:
 class ChoiceGrader:
     """Multiple choice (GPQA): the boxed answer must name one letter A-D."""
     name = "choice_letter"
+    answer_stem = "Therefore, the letter of the correct choice (A, B, C, or D) is $\\boxed{"
 
     def extract(self, text: str | None) -> str | None:
         boxed = MathGrader().extract(text)
@@ -168,6 +172,6 @@ def grader_for(kind: str):
         return MathGrader()
     if kind == "game24":
         return Game24Grader()
-    if kind == "gpqa_diamond":
+    if kind in ("gpqa_diamond", "gpqa_dev"):
         return ChoiceGrader()
     raise ValueError(f"no grader for dataset kind {kind!r}")
