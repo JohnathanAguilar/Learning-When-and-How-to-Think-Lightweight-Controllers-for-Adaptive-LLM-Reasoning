@@ -66,6 +66,7 @@ class ReasoningState:
     call_log: list[dict[str, Any]] = field(default_factory=list)
     discarded: list[dict[str, Any]] = field(default_factory=list)
     controller_log: list[dict[str, Any]] = field(default_factory=list)   # one entry per controller decision
+    jev_verify_log: list[dict[str, Any]] = field(default_factory=list)   # one entry per Jev VERIFY check
 
     def path(self, path_id: int) -> ReasoningPath:
         for p in self.paths:
@@ -110,7 +111,7 @@ class ReasoningState:
     def totals(self) -> dict[str, int]:
         prompt = sum(c["prompt_tokens"] for c in self.call_log)
         cached = sum(c["cached_tokens"] for c in self.call_log)
-        jev = [c for c in self.controller_log if c.get("called")]
+        jev = [c for c in self.controller_log if c.get("called")] + self.jev_verify_log
         return {"n_calls": len(self.call_log),
                 "completion_tokens": sum(c["completion_tokens"] for c in self.call_log),
                 "prompt_tokens": prompt, "cached_prompt_tokens": cached,
@@ -118,7 +119,9 @@ class ReasoningState:
                 "jev_calls": len(jev),
                 "jev_input_tokens": sum(c.get("input_tokens", 0) for c in jev),
                 "jev_cost_usd": sum(c.get("cost_usd", 0.0) for c in jev),
-                "jev_latency_s": round(sum(c.get("latency_s", 0.0) for c in jev), 4)}
+                "jev_latency_s": round(sum(c.get("latency_s", 0.0) for c in jev), 4),
+                "jev_verify_calls": len(self.jev_verify_log),
+                "jev_verify_cost_usd": sum(c.get("cost_usd", 0.0) for c in self.jev_verify_log)}
 
     # -------------------------------------------------------------- serialization
     def to_dict(self) -> dict[str, Any]:

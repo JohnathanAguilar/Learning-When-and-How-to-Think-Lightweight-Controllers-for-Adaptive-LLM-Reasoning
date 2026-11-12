@@ -294,3 +294,76 @@ Frozen B2 now ≥ B0b on all three dev sets (+2.0 / +8.0 / +10.0) at roughly B0b
 GPQA, and matches or nearly matches B1 on GPQA/Game24 with 25–45% fewer tokens; B1 still leads on MATH.
 Pre-fix B2 on MATH-dev was 78.0%. Jev branches more on Game24 (80 choices) than MATH (8).
 These are the no-memory references that B3 (question memory) and M (state memory) must beat in Week 2.
+
+## Jev-as-verifier probe — rule pre-registered 2026-11-12, before the run
+
+Same 50 MATH-dev states (clean + planted error after the last "=" of step 2, seed 0) and 50 gpqa_dev clean
+states as V0–V2 (item-for-item; the probe asserts identical ids/conditions). Jev `noul` question
+"step_correct" (pinned jev-1.14.0); a step is flagged when p_true < t.
+Threshold: 2-fold cross-validation with folds by a fixed hash of problem id — choose t on one fold
+(maximize MATH detection − false alarm subject to MATH FA ≤ 10%, GPQA FA ≤ 15% on that fold), score on
+the other, swap, average held-out numbers. Also report MATH AUC (threshold-free).
+**Jev-alone passes** if held-out J ≥ 0.30 with held-out MATH FA ≤ 10% and GPQA FA ≤ 15%.
+**Cascade** (Jev flags AND saved V1-recompute verdict INCORRECT) passes under the same rule plus mean
+Qwen checker tokens ≤ 1,000. Both pass → prefer Jev-alone. Neither → VERIFY stays disabled.
+Caveat: 25 pairs per fold (~±0.15 on J); narrow outcomes are reported as narrow.
+
+### Jev-as-verifier probe — result (2026-11-12): **Jev alone PASSES**
+
+`scripts/probe_jev_verifier.py`; outputs `results/logs/probe_verifier/jev_noul_{math_dev,gpqa_dev,report}.json`.
+150 Jev calls, $0.0069, all served by jev-1.14.0; items verified identical to the saved V0–V2 probes.
+
+| Checker (same items) | MATH detection | MATH FA | J | GPQA FA | cost per check |
+|---|---|---|---|---|---|
+| V0 Qwen direct | 30% | 8% | 0.22 | 18% | 39 Qwen tok |
+| V1 Qwen recompute | 38% | 6% | 0.32 | 34% | 125 Qwen tok |
+| V2 Qwen recompute + thinking | 46% | 8% | 0.38 | 10% | 1,017 Qwen tok |
+| **Jev noul, 2-fold CV held-out** | **65.5%** | **1.9%** | **0.64** | **11.5%** | ~$0.00005, ~0.1 s |
+| Jev → V1 cascade, CV held-out | 29.8% | 0.0% | 0.30 (fails, just below) | 5.8% | 37 Qwen tok |
+
+MATH AUC (planted vs clean) = **0.94**. Median p_correct: MATH clean 0.945, MATH planted 0.065, GPQA clean
+0.575. Fold thresholds 0.10 / 0.22; one threshold on all dev under the same rule: **t ≈ 0.15** (flag
+p_correct ≤ 0.15) → detection 72%, MATH FA 0%, GPQA FA 12%. Every t in [0.10, 0.22] passes.
+
+Hand audit: catches visible inconsistencies; misses some end-of-chain arithmetic (36/−1 = −39, 8 − 3 = 7)
+— Jev does not compute. Several GPQA "false alarms" are plausibly real errors (e.g. "phenol (2-naphthol)"):
+"clean" means un-planted, not correct, so GPQA FA is an upper bound.
+Caveats: planted errors are synthetic single-number edits; natural reasoning errors may be harder.
+**Next (not done):** check Jev on natural errors (steps from wrong vs right dev solutions), then — if it
+holds — re-enable VERIFY with the Jev checker as a new frozen version and re-run the dev references.
+
+## B2 + Jev VERIFY on dev — rule pre-registered 2026-11-12, before the run
+
+Candidate `configs/methods/prefreeze/b2_jev_verify.yaml` = frozen B2 + VERIFY re-enabled with the Jev
+checker (p_correct ≤ 0.15 → "may contain an error" note; no reasoner tokens). Same seeds as frozen B2.
+Reference (frozen B2, VERIFY off): MATH pooled 300 = math_dev 123 + math_dev2 124 → 82.3%; gpqa_dev 46.0%;
+game24_dev 68.0%; three-domain mean 65.4%.
+**Adopt as actions_frozen v2** iff three-domain mean accuracy (MATH pooled 300, gpqa_dev, game24_dev)
+improves by ≥ 1.5 points, no domain drops by > 3 points, and mean completion tokens rise ≤ 10%.
+Otherwise VERIFY stays disabled.
+
+### B2 + Jev VERIFY on dev — result (2026-11-12): **NOT adopted; VERIFY stays disabled**
+
+`results/logs/b2_jev_verify_dev.log`; same seeds as frozen B2; 0 errors.
+
+| Dev set | Frozen B2 | B2 + Jev VERIFY | fixed / broken (paired) | Jev VERIFY checks (flagged) | problems with a flag: frozen-B2 wrong / fixed / broken |
+|---|---|---|---|---|---|
+| MATH pooled (300) | 82.3% | 82.0% | 5 / 6 | 107 (26) | 13: 5 / 0 / 1 |
+| gpqa_dev (100) | 46.0% | 41.0% | 8 / 13 | 214 (102) | 31: 23 / 3 / 4 |
+| game24_dev (100) | 68.0% | 72.0% | 7 / 3 | 6 (1) | 1: 1 / 0 / 0 |
+| **3-domain mean** | **65.4%** | **65.0% (−0.4)** | | | |
+
+Mean tokens 1,463 → 1,494 (+2.1%). Rule: +1.5 pts ✗, no domain drop > 3 ✗ (GPQA −5.0), tokens ✓ → not adopted.
+
+Interpretation:
+- **Most changes are not caused by VERIFY.** Game24 gained +4 with only 6 checks; on MATH, 0 of 11 changed
+  problems were fixed on flagged problems. Making VERIFY available changes Jev's decision sequence, so trajectories
+  diverge — this is run-to-run noise of roughly ±4 points per 100–150-item dev set.
+- **Jev's flags carry signal but the note does not convert it into fixes.** Flagged problems are mostly ones frozen
+  B2 also gets wrong (GPQA 23/31 = 74% vs a 54% base error rate; MATH 5/13 = 38% vs ~18%), yet on flagged
+  problems the note fixed 3 and broke 5 in total.
+- **On real GPQA states Jev flags 48% of checks** (102/214), far above the 12% false-alarm rate on clean probe steps —
+  consistent with genuinely more errors on GPQA, and with "may contain an error" notes derailing some answers.
+- Implication: the flag is better used as a **difficulty signal** (e.g. for BRANCH or BACKTRACK) than as an
+  in-trace note. Any such variant needs its own pre-registered dev test; the noise level above means a single
+  100–150-item dev comparison cannot resolve effects smaller than ~4 points.

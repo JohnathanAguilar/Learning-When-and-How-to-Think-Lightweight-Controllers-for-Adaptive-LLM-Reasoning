@@ -105,3 +105,42 @@ def test_missing_key_raises(monkeypatch):
     monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
     with pytest.raises(JevConfigError):
         JevClient(CFG)
+
+
+def test_noul_request_and_parsing():
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return httpx.Response(200, json={"model": "jev-1.14.0",
+                                         "answers": {"step_correct": {"type": "noul", "noul": 0.23}},
+                                         "usage": {"input_tokens": 500, "output_tokens": 1}})
+
+    crit = {"true": "The step is correct", "false": "The step contains an error"}
+    res = run(handler, lambda c: c.noul({"problem": "x"}, "Is it right?", criteria=crit, question_name="step_correct"))
+    q = seen["body"]["questions"]["step_correct"]
+    assert q == {"type": "noul", "instructions": "Is it right?", "criteria": crit}
+    assert seen["body"]["model"] == "jev-1.14.0"
+    assert res.ok and res.p_true == pytest.approx(0.23) and res.model == "jev-1.14.0"
+    assert res.cost_usd == pytest.approx(500 * 0.042 / 1e6)
+
+
+def test_noul_missing_field_is_error():
+    def handler(req):
+        return httpx.Response(200, json={"model": "jev-1.14.0", "answers": {"q": {"type": "noul"}}, "usage": {}})
+
+    res = run(handler, lambda c: c.noul("s", "Is it right?"))
+    assert not res.ok and "missing noul" in res.error
+
+
+def test_noul_retries_429():
+    calls = {"n": 0}
+
+    def handler(req):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(429, json={"detail": "slow down"})
+        return httpx.Response(200, json={"model": "jev-1.14.0", "answers": {"q": {"noul": 0.9}}, "usage": {}})
+
+    res = run(handler, lambda c: c.noul("s", "ok?"))
+    assert res.ok and res.retries == 1 and res.p_true == 0.9

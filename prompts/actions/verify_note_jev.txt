@@ -1,0 +1,3 @@
+CORRECT=(Check of step <<TARGET>>: looks correct.)
+INCORRECT=(Check of step <<TARGET>>: this step may contain an error. Let me re-check it carefully.)
+UNCERTAIN=(Check of step <<TARGET>>: could not be checked.)

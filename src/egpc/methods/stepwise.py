@@ -76,7 +76,10 @@ async def run_stepwise(problem: Problem, client: Any, method_cfg: dict[str, Any]
         "selector_output": selection.get("judge_output"),
         "policy_actions": dict(policy_actions),
         "ineligible_choices": sum(1 for a in state.action_log if a.get("ineligible")),
-        "verify": [{k: m[k] for k in ("target", "verdict", "parse_ok", "reason")} for m in verifies],
+        "verify": [{k: m.get(k) for k in ("target", "verdict", "parse_ok", "reason", "mode", "p_correct")}
+                   for m in verifies],
+        "jev_verify_calls": totals["jev_verify_calls"],
+        "jev_verify_cost_usd": totals["jev_verify_cost_usd"],
         "answer_actions": [{k: m.get(k) for k in ("forced", "closed", "reserve", "reason", "soft")} for m in answers
                            if "forced" in m],
         "soft_answers": [{k: m.get(k) for k in ("boxed", "tokens")} for m in answers if m.get("soft") is True

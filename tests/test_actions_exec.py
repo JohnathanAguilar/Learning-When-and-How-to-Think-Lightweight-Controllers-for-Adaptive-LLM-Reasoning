@@ -241,3 +241,47 @@ def test_answer_min_steps_rule():
     done = new_state(1)
     done.path(0).finished = True
     assert eligible_actions(done, 0, b) == [Action.ANSWER]
+
+
+class FakeJevNoul:
+    def __init__(self, p, error=None):
+        self.p, self.error, self.sent = p, error, []
+
+    async def noul(self, state, instructions, *, criteria=None, question_name="q"):
+        from egpc.controller.jev_client import JevNoul
+        self.sent.append((state, instructions, criteria, question_name))
+        if self.error:
+            return JevNoul(p_true=None, error=self.error)
+        return JevNoul(p_true=self.p, model="jev-1.14.0", input_tokens=700, cost_usd=700 * 0.042 / 1e6, latency_s=0.1)
+
+
+@pytest.mark.parametrize("p,verdict,phrase", [(0.05, "INCORRECT", "may contain an error"),
+                                              (0.15, "INCORRECT", "may contain an error"),
+                                              (0.16, "CORRECT", "looks correct")])
+def test_jev_verify_threshold_note_and_no_qwen_tokens(p, verdict, phrase):
+    from egpc.actions_exec import JEV_VERIFY_INSTRUCTIONS
+    st = new_state(3)
+    st.path(0).steps.insert(1, Step(idx=1, text="(note)\n\n", origin="VERIFY"))   # non-reasoning step in path
+    for i, s in enumerate(st.path(0).steps):
+        s.idx = i
+    jev, b, fc = FakeJevNoul(p), Budget(), FakeClient()
+    meta = run(verify_step(fc, st, 0, b, seed=0, cfg={"verify_mode": "jev", "verify_jev_threshold": 0.15,
+                                                      "_jev_client": jev}))
+    view, instr, crit, qname = jev.sent[0]
+    assert meta["verdict"] == verdict and meta["mode"] == "jev" and meta["p_correct"] == p
+    assert phrase in st.path(0).steps[-1].text and st.path(0).steps[-1].origin == "VERIFY"
+    assert b.used_completion_tokens == 0 and fc.chat_prompts == [] and st.call_log == []
+    assert instr == JEV_VERIFY_INSTRUCTIONS and qname == "step_correct"
+    assert view["step_to_check"].startswith("[Step 2] line 2")            # reasoning steps relabelled 0..n-1
+    assert "(note)" not in view["solution_so_far"]
+    log = st.jev_verify_log[0]
+    assert log["verdict"] == verdict and log["input_tokens"] == 700
+    assert st.totals()["jev_verify_calls"] == 1 and st.totals()["jev_calls"] == 1
+
+
+def test_jev_verify_error_is_uncertain():
+    st = new_state(2)
+    meta = run(verify_step(FakeClient(), st, 0, Budget(), seed=0,
+                           cfg={"verify_mode": "jev", "_jev_client": FakeJevNoul(None, error="HTTP 529")}))
+    assert meta["verdict"] == "UNCERTAIN" and not meta["parse_ok"]
+    assert "could not be checked" in st.path(0).steps[-1].text

@@ -45,6 +45,26 @@ def plant_error(text: str, rng: random.Random) -> str | None:
     return text[:m.start(1)] + new + text[m.end(1):]
 
 
+def select_items(run: str, step: int, n: int, cond: str, seed: int) -> list[tuple[str, ReasoningState, str | None]]:
+    """Deterministic probe items: (problem id, state, planted step text or None). Dev runs only."""
+    rng = random.Random(seed)
+    items = []
+    for rec in read_jsonl(f"{run}/predictions.jsonl"):
+        if "test" in rec["id"] or rec["id"].startswith(("math500", "gpqa_diamond", "aime")):
+            raise SystemExit(f"refusing test item {rec['id']}: probe is dev-only")
+        st = ReasoningState.from_dict(rec["state"])
+        steps = [s for s in st.path(0).steps if s.origin == "CONTINUE"]
+        if len(steps) <= step:
+            continue
+        planted = plant_error(steps[step].text, rng) if cond == "both" else None
+        if cond == "both" and planted is None:
+            continue
+        items.append((rec["id"], st, planted))
+        if len(items) == n:
+            break
+    return items
+
+
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
@@ -61,21 +81,7 @@ async def main() -> int:
     client = ExecutorClient(cfg["executor"])
     actions_cfg = {**cfg["method"]["actions"], "verify_mode": args.mode}
     actions_cfg.pop("verify_max_tokens", None)               # use the mode's default limit
-    rng = random.Random(args.seed)
-    items = []
-    for rec in read_jsonl(f"{args.run}/predictions.jsonl"):
-        if "test" in rec["id"] or rec["id"].startswith(("math500", "gpqa_diamond", "aime")):
-            raise SystemExit(f"refusing test item {rec['id']}: probe is dev-only")
-        st = ReasoningState.from_dict(rec["state"])
-        steps = [s for s in st.path(0).steps if s.origin == "CONTINUE"]
-        if len(steps) <= args.step:
-            continue
-        planted = plant_error(steps[args.step].text, rng) if args.cond == "both" else None
-        if args.cond == "both" and planted is None:
-            continue
-        items.append((rec["id"], st, planted))
-        if len(items) == args.n:
-            break
+    items = select_items(args.run, args.step, args.n, args.cond, args.seed)
 
     sem = asyncio.Semaphore(args.concurrency)
 

@@ -35,9 +35,23 @@ def fill(template: str, **values: str) -> str:
     return template
 
 
-def verify_notes() -> dict[str, str]:
+# Jev step checker (selected by scripts/probe_jev_verifier.py; shared so probe and action cannot drift)
+JEV_VERIFY_INSTRUCTIONS = ("Is the reasoning and arithmetic in step_to_check correct, given the problem and the "
+                           "earlier steps? Judge only that step.")
+JEV_VERIFY_CRITERIA = {"true": "The step is correct", "false": "The step contains an error"}
+
+
+def jev_verify_state(question: str, step_texts: list[str], target: int | None = None) -> dict[str, str]:
+    """Jev input for checking the last of `step_texts` (labelled [Step i])."""
+    target = len(step_texts) - 1 if target is None else target
+    return {"problem": question,
+            "solution_so_far": "".join(f"[Step {i}] {t}" for i, t in enumerate(step_texts)).strip(),
+            "step_to_check": f"[Step {target}] {step_texts[-1].strip()}"}
+
+
+def verify_notes(name: str = "actions/verify_note.txt") -> dict[str, str]:
     notes = {}
-    for line in load_prompt("actions/verify_note.txt").splitlines():
+    for line in load_prompt(name).splitlines():
         if "=" in line:
             key, val = line.split("=", 1)
             notes[key.strip()] = val.strip()
@@ -95,7 +109,9 @@ async def verify_step(client: Any, state: ReasoningState, path_id: int, budget: 
     reasoning = [s for s in path.steps if s.origin == Action.CONTINUE.value]
     target = reasoning[-1].idx
     shown = "".join(f"[Step {s.idx}] {s.text}" for s in reasoning).strip()
-    mode = cfg.get("verify_mode", "v0")                 # v0 | recompute | recompute_thinking
+    mode = cfg.get("verify_mode", "v0")                 # v0 | recompute | recompute_thinking | jev
+    if mode == "jev":
+        return await _verify_with_jev(state, path_id, reasoning, target, cfg)
     template = "actions/verify.txt" if mode == "v0" else "actions/verify_recompute.txt"
     thinking = mode == "recompute_thinking"
     default_max = {"v0": 256, "recompute": 512, "recompute_thinking": 1536}[mode]
@@ -114,6 +130,35 @@ async def verify_step(client: Any, state: ReasoningState, path_id: int, budget: 
     meta = {"target": target, "verdict": verdict, "reason": reason, "parse_ok": ok, "mode": mode,
             "verifier_output": gen.content, "verifier_tokens": gen.completion_tokens}
     path.steps.append(Step(idx=len(path.steps), text=text, origin=Action.VERIFY.value, end="note", meta=meta))
+    return meta
+
+
+async def _verify_with_jev(state: ReasoningState, path_id: int, reasoning: list[Step], target: int,
+                           cfg: dict[str, Any]) -> dict[str, Any]:
+    """Jev `noul` check of the target step. Costs no reasoner tokens; flagged when p_correct <= threshold."""
+    jev = cfg.get("_jev_client")
+    if jev is None:
+        from egpc.controller.jev_controller import get_jev_client   # lazy: offline tests inject a fake
+        jev = get_jev_client(cfg.get("jev_config", "configs/jev.yaml"))
+    path = state.path(path_id)
+    texts = [s.text for s in reasoning]
+    # Jev sees reasoning steps labelled 0..n-1 (same as the probe); `target` (path index) is only for the note.
+    r = await jev.noul(jev_verify_state(state.question, texts), JEV_VERIFY_INSTRUCTIONS,
+                       criteria=JEV_VERIFY_CRITERIA, question_name="step_correct")
+    threshold = float(cfg.get("verify_jev_threshold", 0.15))
+    if r.ok:
+        verdict = "INCORRECT" if r.p_true <= threshold else "CORRECT"
+    else:
+        verdict = "UNCERTAIN"
+    state.jev_verify_log.append({"path": path_id, "step": len(path.steps), "target": target,
+                                 "p_correct": r.p_true, "threshold": threshold, "verdict": verdict,
+                                 "model": r.model, "input_tokens": r.input_tokens, "cost_usd": r.cost_usd,
+                                 "latency_s": round(r.latency_s, 4), "retries": r.retries, "error": r.error})
+    note = fill(verify_notes("actions/verify_note_jev.txt")[verdict], target=target)
+    meta = {"target": target, "verdict": verdict, "reason": "", "parse_ok": r.ok, "mode": "jev",
+            "p_correct": r.p_true, "verifier_output": "", "verifier_tokens": 0}
+    path.steps.append(Step(idx=len(path.steps), text=_sep(path.prefix()) + note + "\n\n",
+                           origin=Action.VERIFY.value, end="note", meta=meta))
     return meta
 
 
