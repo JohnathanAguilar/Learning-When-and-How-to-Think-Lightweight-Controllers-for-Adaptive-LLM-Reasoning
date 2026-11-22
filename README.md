@@ -66,7 +66,7 @@ CS269/
 │   ├── actions/                      # Jev intervention prompts (plan §2.2)
 │   │   ├── continue.txt
 │   │   ├── verify.txt
-│   │   ├── backtrack.txt             # Stage B / stretch
+│   │   ├── backtrack.txt             # Stage B: steer-mode note after a rollback
 │   │   ├── branch.txt
 │   │   └── answer.txt
 │   ├── baselines/

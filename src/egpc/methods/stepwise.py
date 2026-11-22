@@ -79,6 +79,13 @@ async def run_stepwise(problem: Problem, client: Any, method_cfg: dict[str, Any]
         "verify": [{k: m.get(k) for k in ("target", "verdict", "parse_ok", "reason", "mode", "p_correct")}
                    for m in verifies],
         "jev_verify_calls": totals["jev_verify_calls"],
+        "backtracks": [{k: d.get(k) for k in ("path", "mode", "source", "target_k", "rollback_k", "clamped",
+                                              "regen", "from_steps", "attempt", "fallback_reason", "discarded_tokens")}
+                       | {"n_discarded_steps": len(d["steps"])}
+                       for d in state.discarded if str(d.get("reason", "")).startswith("BACKTRACK")],
+        "backtrack_jev_calls": totals["backtrack_jev_calls"],
+        "backtrack_jev_cost_usd": totals["backtrack_jev_cost_usd"],
+        "discarded_completion_tokens": totals["discarded_completion_tokens"],
         "jev_verify_cost_usd": totals["jev_verify_cost_usd"],
         "answer_actions": [{k: m.get(k) for k in ("forced", "closed", "reserve", "reason", "soft")} for m in answers
                            if "forced" in m],

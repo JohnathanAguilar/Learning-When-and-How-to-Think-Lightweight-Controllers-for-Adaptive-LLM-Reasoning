@@ -367,3 +367,49 @@ Interpretation:
 - Implication: the flag is better used as a **difficulty signal** (e.g. for BRANCH or BACKTRACK) than as an
   in-trace note. Any such variant needs its own pre-registered dev test; the noise level above means a single
   100–150-item dev comparison cannot resolve effects smaller than ~4 points.
+
+## BACKTRACK (Stage B) — rule pre-registered 2026-11-22 (confirmed by the project owner), before any run
+
+Implementation: `jev_backtracking_method.md`; code `egpc.actions_exec.backtrack_path` / `locate_error`.
+Variants: **one_checkpoint** (roll back the latest reasoning step) and **targeted** (reuse an INCORRECT
+VERIFY, else a Jev `noul` scan of every own reasoning step, earliest p_correct ≤ 0.15; else fall back to one
+checkpoint, logged as `fallback`). Rollback never removes the first own reasoning step (no restart, never
+into a branch's shared prefix). Regeneration = `resample` (same prefix, new seed salt `/bt{n}`); `steer`
+(fixed note, `prompts/actions/backtrack.txt`) is an ablation. ≤ 1 backtrack per path; CONTINUE is forced
+right after a rollback. Discarded work stays in `call_log` / `completion_tokens` and is also reported as
+`discarded_completion_tokens`. Gold answers are never used to choose a checkpoint.
+
+1. **Locator probe** (`scripts/probe_backtrack_locator.py`, dev only, 5-step prefixes, one planted error in
+   step 1–4): report exact / within-1 / early / late / none on MATH-dev planted, and the false-flag rate on
+   MATH-dev and GPQA-dev clean prefixes. *Gate:* targeted goes to the dev comparison only if
+   MATH within-1 ≥ 50% and the clean false-flag rate ≤ 20% on MATH-dev; otherwise only one_checkpoint is
+   compared and targeted is reported as a negative localization result.
+2. **Dev comparison** (same seeds as frozen B2; MATH pooled 300, gpqa_dev, game24_dev):
+   `prefreeze/b2_jev_backtrack_one.yaml` and `prefreeze/b2_jev_backtrack_targeted.yaml` vs frozen B2
+   (3-domain mean 65.4%). *Rule* (same as the VERIFY test): a variant is adopted as actions_frozen v2
+   iff the 3-domain mean improves by ≥ 1.5 points, no domain drops by > 3 points, and mean completion tokens
+   rise ≤ 10%. Targeted over one_checkpoint needs the same ≥ 1.5-point margin, else the cheaper one_checkpoint
+   wins. Fallback cases are reported separately from Jev-located rollbacks. Given ±4-point dev noise, a result
+   below the bar is reported as "no detectable effect", not re-argued.
+
+### BACKTRACK — results (2026-11-22)
+
+Locator probe (`results/logs/probe_backtrack/locator.json`): MATH planted exact 78% / within-1 78% / early 4% /
+none 18%; clean false flag MATH 4%, GPQA 30%; ~$0.0002 per locate (5 Jev calls). Gate ✓ → targeted run on dev.
+Audit (`backtrack_audit`, 5 MATH-dev): rollbacks resume from the identical prefix (same prompt hashes) with new
+seeds; 1/4 regenerated steps was byte-identical anyway (near-deterministic algebra).
+Dev (`results/logs/b2_jev_backtrack_dev.log`, `results/logs/b2_jev_backtrack_compare.md`; same seeds; 0 errors):
+
+| Method | MATH pooled 300 | gpqa_dev | game24_dev | 3-domain mean | mean tok |
+|---|---|---|---|---|---|
+| B2 (frozen) | 82.3% | 46.0% | 68.0% | 65.4% | 1,463 |
+| B2 + Jev VERIFY | 82.0% | 41.0% | 72.0% | 65.0% | 1,494 |
+| **B2 + BACKTRACK one_checkpoint** | **83.7%** | **50.0%** | **76.0%** | **69.9% (+4.4)** | 1,475 (+0.8%) |
+| B2 + BACKTRACK targeted | 82.3% | 44.0% | 74.0% | 66.8% (+1.3) | 1,490 (+1.8%) |
+
+Rule: one_checkpoint ✓ (+4.4 ≥ 1.5; no domain drop; tokens +0.8%) → **meets the adoption rule**. Targeted ✗
+(+1.3) and is not better than one_checkpoint. Paired vs frozen B2, one_checkpoint fixes 28 / breaks 12 problems
+(sign test two-sided p ≈ 0.02); gains concentrate on backtracked problems (Game24: 32/49 vs B2 24/49 on the same
+problems). Targeted mostly fell back (Jev flags nothing on most MATH/Game24 states); where Jev did locate
+(GPQA, 37 rollbacks) results were worse — consistent with the 30% GPQA clean false-flag rate in the probe.
+Pending owner decision: freeze one_checkpoint as actions_frozen v2 (requires re-generating Week 2 memory traces).

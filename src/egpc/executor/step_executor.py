@@ -12,7 +12,7 @@ import asyncio
 from typing import Any, Awaitable, Callable
 
 from egpc.actions import Action
-from egpc.actions_exec import answer_path, branch_path, verify_step
+from egpc.actions_exec import answer_path, backtrack_path, branch_path, verify_step
 from egpc.budget import Budget, eligible_actions
 from egpc.executor.calls import ExecutorError, log_call, prompt_sha1  # noqa: F401 (re-exported)
 from egpc.state import ReasoningState, Step
@@ -76,13 +76,15 @@ class StepExecutor:
         tok = prompt_tok = cached = calls = 0
         end = "boundary"
         forced = False
+        n_bt = budget.backtracks[path_id]       # salt after a rollback, else the same idx would replay the same text
+        salt = f"/bt{n_bt}" if n_bt else ""      # n_bt == 0 keeps the frozen seed keys unchanged
         while True:
             if budget.path_exhausted(path_id):
                 end = "budget"
                 break
             max_tokens = min(self.paragraph_max_tokens, budget.remaining_for(path_id))
             prompt = state.prompt_for(path_id) + "".join(parts)
-            call_seed = example_seed(seed, f"{state.problem_id}/{path_id}/{idx}/{calls}")
+            call_seed = example_seed(seed, f"{state.problem_id}/{path_id}/{idx}/{calls}{salt}")
             gen = await self.client.complete(prompt, max_tokens=max_tokens, stop=self.stop, seed=call_seed)
             calls += 1
             log_call(state, path_id=path_id, step=idx, call=calls - 1, kind=origin, seed=call_seed,
@@ -111,7 +113,7 @@ class StepExecutor:
         return step
 
     async def _drive(self, state: ReasoningState, path_id: int, budget: Budget, policy: Policy, seed: int,
-                     spawn: Callable[[int], None], force_continue: bool = False) -> None:
+                     spawn: Callable[[int], None], force_continue: bool | str = False) -> None:
         while True:
             path = state.path(path_id)
             if path.finished:
@@ -123,7 +125,9 @@ class StepExecutor:
                 return
             eligible = eligible_actions(state, path_id, budget)
             if not path.steps or force_continue:
-                action, source = Action.CONTINUE, ("first_step" if not path.steps else "post_branch")
+                action = Action.CONTINUE
+                source = "first_step" if not path.steps else (force_continue if isinstance(force_continue, str)
+                                                              else "post_branch")
                 force_continue = False
             elif budget.decisions_left(path_id) == 0:
                 action, source = Action.CONTINUE, "decision_cap"
@@ -134,6 +138,12 @@ class StepExecutor:
                     state.log_action(path_id, action.value, source="policy", ineligible=True,
                                      eligible=[a.value for a in eligible], fallback="CONTINUE")
                     action, source = Action.CONTINUE, "ineligible_fallback"
+            if action is Action.BACKTRACK:
+                meta = await backtrack_path(self.client, state, path_id, budget, seed, self.cfg)
+                state.log_action(path_id, action.value, source=source, at_step=meta["from_steps"],
+                                 rollback_to=meta["rollback_k"], locator=meta["source"])
+                force_continue = "post_backtrack"                     # the backtrack decision covers this point
+                continue
             state.log_action(path_id, action.value, source=source)
             if action is Action.CONTINUE:
                 await self.generate_step(state, path_id, budget, seed)
@@ -146,7 +156,7 @@ class StepExecutor:
                 await answer_path(self.client, state, path_id, budget, seed, self.cfg, forced=False)
                 return
             else:
-                raise NotImplementedError(f"{action.value} is not implemented (Stage B)")
+                raise NotImplementedError(action.value)
 
     async def run_problem(self, state: ReasoningState, budget: Budget, policy: Policy, seed: int, *,
                           initial_paths: int = 1) -> None:

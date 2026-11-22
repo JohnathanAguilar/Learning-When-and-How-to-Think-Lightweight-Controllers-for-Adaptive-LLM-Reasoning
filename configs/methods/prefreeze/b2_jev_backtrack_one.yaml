@@ -1,0 +1,48 @@
+# Candidate (NOT frozen): frozen B2 v2026-11-09 + BACKTRACK (one_checkpoint rollback, resample regen).
+# Cannot use `use_frozen_actions` (the drift check would reject enabling BACKTRACK). Every other value is a
+# copy of configs/actions_frozen.yaml; steer ablation = set actions.backtrack_regen: steer.
+name: b2_jev_backtrack_one
+method: stepwise
+policy: jev
+description: >-
+  Frozen B2 (Jev controller, no memory) with BACKTRACK enabled (one_checkpoint rollback; regenerate from the
+  kept prefix with a new seed). See jev_backtracking_method.md.
+prompt_file: prompts/baselines/standard_cot.txt
+controller:
+  jev_config: configs/jev.yaml
+  recent_chars: 1500
+  memory: none
+  max_concurrency: 8
+stepwise:
+  step_tokens: 120
+  paragraph_max_tokens: 512
+  stop: ["\n\n"]
+actions:
+  aux_temperature: 0.0
+  answer_mode: soft
+  answer_soft_max_tokens: 256
+  answer_max_tokens: 48
+  selector_max_tokens: 512
+  branch_mode: resample
+  verify_mode: v0
+  backtrack_mode: one_checkpoint        # <- change 1
+  backtrack_regen: resample
+  jev_config: configs/jev.yaml
+budget:
+  max_completion_tokens: 6144
+  max_path_tokens: 4096
+  enabled_actions: [CONTINUE, BRANCH, BACKTRACK, ANSWER]   # <- change 2 (VERIFY stays disabled)
+  max_backtracks_per_path: 1
+  answer_min_steps: 0
+  max_steps_per_path: 64
+  max_decisions_per_path: 8
+  max_paths: 2
+  fork_budget: 1
+  answer_reserve_tokens: 64
+executor:
+  enable_thinking: false
+  sampling:
+    temperature: 0.7
+    top_p: 0.8
+    top_k: 20
+  max_tokens: 4096

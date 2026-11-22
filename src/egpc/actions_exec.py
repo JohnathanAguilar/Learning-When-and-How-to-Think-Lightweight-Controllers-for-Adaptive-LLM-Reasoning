@@ -1,4 +1,4 @@
-"""Execution of the non-CONTINUE actions (plan §2.2): VERIFY, BRANCH, ANSWER.
+"""Execution of the non-CONTINUE actions (plan §2.2): VERIFY, BACKTRACK, BRANCH, ANSWER.
 
 Every model call is logged on the state (kind = action) and charged to the shared budget.
 Text injected into the trace is written in the reasoner's own voice, stored in a Step, and never
@@ -7,6 +7,7 @@ rewrites earlier steps.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from functools import lru_cache
 from typing import Any
@@ -159,6 +160,107 @@ async def _verify_with_jev(state: ReasoningState, path_id: int, reasoning: list[
             "p_correct": r.p_true, "verifier_output": "", "verifier_tokens": 0}
     path.steps.append(Step(idx=len(path.steps), text=_sep(path.prefix()) + note + "\n\n",
                            origin=Action.VERIFY.value, end="note", meta=meta))
+    return meta
+
+
+# ------------------------------------------------------------------ BACKTRACK (Stage B)
+# See jev_backtracking_method.md. Checkpoint k = first k steps of the path; rolling back to k removes
+# steps[k:] from the active path (kept in state.discarded, still costed via call_log).
+
+def _own_reasoning(path) -> list[Step]:
+    start = path.parent[1] if path.parent else 0
+    return [s for s in path.steps[start:] if s.origin == Action.CONTINUE.value]
+
+
+def min_checkpoint(path) -> int:
+    """Earliest allowed rollback checkpoint: keeps >= 1 own reasoning step (never a restart)."""
+    own = _own_reasoning(path)
+    if len(own) < 2:
+        raise ValueError("BACKTRACK needs >= 2 own reasoning steps")
+    return own[1].idx
+
+
+def one_checkpoint_target(path) -> int:
+    """Checkpoint just before the latest reasoning step (removes it and any notes after it)."""
+    return _own_reasoning(path)[-1].idx
+
+
+def _jev_for(cfg: dict[str, Any]) -> Any:
+    jev = cfg.get("_jev_client")
+    if jev is None:
+        from egpc.controller.jev_controller import get_jev_client   # lazy: offline tests inject a fake
+        jev = get_jev_client(cfg.get("jev_config", "configs/jev.yaml"))
+    return jev
+
+
+async def locate_error(state: ReasoningState, path_id: int, cfg: dict[str, Any]) -> dict[str, Any]:
+    """Earliest likely wrong own reasoning step -> rollback checkpoint (its path index).
+
+    1. reuse an INCORRECT VERIFY on the active path (no new cost);
+    2. else Jev `noul` scan of every own reasoning step (the validated VERIFY checker);
+    3. else predeclared fallback: one checkpoint back. Never uses gold answers.
+    """
+    path = state.path(path_id)
+    flagged = [s for s in path.steps if s.origin == Action.VERIFY.value and s.meta.get("verdict") == "INCORRECT"]
+    if flagged:
+        return {"source": "verify", "target_k": min(s.meta["target"] for s in flagged), "p_correct": []}
+    reasoning = [s for s in path.steps if s.origin == Action.CONTINUE.value]
+    own_ids = {s.idx for s in _own_reasoning(path)}
+    texts = [s.text for s in reasoning]
+    threshold = float(cfg.get("backtrack_jev_threshold", cfg.get("verify_jev_threshold", 0.15)))
+    jev = _jev_for(cfg)
+    sem = asyncio.Semaphore(int(cfg.get("backtrack_jev_concurrency", 8)))
+    scan = [i for i, s in enumerate(reasoning) if s.idx in own_ids]
+
+    async def check(i: int):
+        async with sem:          # Jev sees reasoning steps labelled 0..i, exactly as in the probe
+            return await jev.noul(jev_verify_state(state.question, texts[:i + 1]), JEV_VERIFY_INSTRUCTIONS,
+                                  criteria=JEV_VERIFY_CRITERIA, question_name="step_correct")
+
+    results = await asyncio.gather(*(check(i) for i in scan))
+    p_correct, target = [], None
+    for i, r in zip(scan, results):
+        idx = reasoning[i].idx
+        state.backtrack_log.append({"path": path_id, "step": len(path.steps), "target": idx, "p_correct": r.p_true,
+                                    "threshold": threshold, "model": r.model, "input_tokens": r.input_tokens,
+                                    "cost_usd": r.cost_usd, "latency_s": round(r.latency_s, 4),
+                                    "retries": r.retries, "error": r.error})
+        p_correct.append(r.p_true)
+        if target is None and r.ok and r.p_true <= threshold:
+            target = idx
+    if target is not None:
+        return {"source": "jev", "target_k": target, "p_correct": p_correct}
+    return {"source": "fallback", "target_k": one_checkpoint_target(path), "p_correct": p_correct,
+            "fallback_reason": "jev_error" if results and not any(r.ok for r in results) else "none_flagged"}
+
+
+async def backtrack_path(client: Any, state: ReasoningState, path_id: int, budget: Budget, seed: int,
+                         cfg: dict[str, Any]) -> dict[str, Any]:
+    """Roll back to a checkpoint; the executor then regenerates from the kept prefix (new seed salt)."""
+    path = state.path(path_id)
+    mode = cfg.get("backtrack_mode", "one_checkpoint")            # one_checkpoint | targeted
+    regen = cfg.get("backtrack_regen", "resample")                 # resample | steer
+    if mode == "one_checkpoint":
+        loc = {"source": "one_checkpoint", "target_k": one_checkpoint_target(path), "p_correct": []}
+    elif mode == "targeted":
+        loc = await locate_error(state, path_id, cfg)
+    else:
+        raise ValueError(f"unknown backtrack_mode {mode!r}")
+    lo = min_checkpoint(path)
+    k = max(loc["target_k"], lo)
+    meta = {"mode": mode, "regen": regen, **loc, "rollback_k": k, "clamped": k != loc["target_k"],
+            "from_steps": len(path.steps), "attempt": budget.backtracks[path_id] + 1}
+    removed = state.rollback(path_id, k, reason=f"BACKTRACK/{loc['source']}",
+                             **{key: v for key, v in meta.items() if key != "p_correct"})
+    meta["n_discarded_steps"] = len(removed)
+    meta["discarded_tokens"] = sum(s.completion_tokens for s in removed)
+    budget.backtracks[path_id] += 1
+    if regen == "steer":
+        note = _sep(path.prefix()) + load_prompt("actions/backtrack.txt").strip() + "\n\n"
+        path.steps.append(Step(idx=len(path.steps), text=note, origin=Action.BACKTRACK.value, end="note",
+                               meta={k2: v for k2, v in meta.items() if k2 != "p_correct"}))
+    elif regen != "resample":
+        raise ValueError(f"unknown backtrack_regen {regen!r}")
     return meta
 
 

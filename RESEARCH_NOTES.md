@@ -166,6 +166,11 @@ Frozen action set: **CONTINUE / BRANCH / ANSWER** (soft finish). VERIFY is off; 
 1. **Does memory help?** B3 (question memory) and M (state memory) must beat B2, which now beats B0b, and B1 is a strong bar on MATH.
 2. **Possible memorization of MATH train** may inflate dev accuracy compared with MATH-500.
 3. **VERIFY and BACKTRACK** stay out unless a cheap, reliable checker is found. Report as a negative result.
+   - *Update (2026-11-22):* BACKTRACK is now implemented (one-checkpoint and Jev-targeted rollback; see
+     `jev_backtracking_method.md` and `notes/week_checkpoints.md`). It is still **off** in the frozen set; the
+     candidates are `configs/methods/prefreeze/b2_jev_backtrack_{one,targeted}.yaml`. A subtle bug avoided:
+     after a rollback the regenerated step has the same index, so the old seed key would replay the identical
+     text. The seed key gets a `/bt{n}` salt after the n-th backtrack; without backtracks the keys are unchanged.
 4. **AIME (30 problems) is too small** to separate methods. Treat it as exploratory, with confidence intervals and several seeds.
 5. **The memory traces must be generated with the frozen config** (`configs/actions_frozen.yaml`, version 2026-11-09). Any change after that needs a new version and a disclosed reason.
 6. **Before each run:** the vLLM server stops when the Claude Code session exits. Restart it with `scripts/serve_vllm.sh`.

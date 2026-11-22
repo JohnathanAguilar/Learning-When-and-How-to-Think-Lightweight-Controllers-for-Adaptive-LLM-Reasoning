@@ -27,12 +27,14 @@ class Budget:
     fork_budget: int = 1
     answer_reserve_tokens: int = 64          # finalization allowance for budget-forced ANSWER (still costed)
     answer_min_steps: int = 0                # A2: voluntary ANSWER needs this many reasoning steps
+    max_backtracks_per_path: int = 1         # Stage B: BACKTRACK attempts per path (doc: one or two)
     enabled_actions: list[str] = field(default_factory=lambda: list(DEFAULT_ENABLED))
     used_completion_tokens: int = 0
     reserve_used: int = 0
     forks_used: int = 0
     path_used: Counter = field(default_factory=Counter)
     decisions: Counter = field(default_factory=Counter)
+    backtracks: Counter = field(default_factory=Counter)
 
     @classmethod
     def from_cfg(cls, cfg: dict[str, Any] | None) -> "Budget":
@@ -73,7 +75,8 @@ class Budget:
                 "used_completion_tokens": self.used_completion_tokens, "reserve_used": self.reserve_used,
                 "path_used": dict(self.path_used), "forks_used": self.forks_used,
                 "decisions": dict(self.decisions), "enabled_actions": list(self.enabled_actions),
-                "answer_min_steps": self.answer_min_steps}
+                "answer_min_steps": self.answer_min_steps,
+                "max_backtracks_per_path": self.max_backtracks_per_path, "backtracks": dict(self.backtracks)}
 
 
 def eligible_actions(state: ReasoningState, path_id: int, budget: Budget) -> list[Action]:
@@ -83,13 +86,15 @@ def eligible_actions(state: ReasoningState, path_id: int, budget: Budget) -> lis
     if path.finished or budget.path_exhausted(path_id):
         return [Action.ANSWER]
     reasoning = [s for s in steps if s.origin == Action.CONTINUE.value]
+    own_start = path.parent[1] if path.parent else 0              # a branch never rolls into its shared prefix
+    own_reasoning = [s for s in steps[own_start:] if s.origin == Action.CONTINUE.value]
     ok = {Action.ANSWER}
     if len(steps) < budget.max_steps_per_path:
         ok.add(Action.CONTINUE)
     if steps and steps[-1].origin == Action.CONTINUE.value:   # something new to check since last VERIFY
         ok.add(Action.VERIFY)
-    if len(reasoning) >= 2:                                     # rollback target >= checkpoint 1 (no restart)
-        ok.add(Action.BACKTRACK)
+    if len(own_reasoning) >= 2 and budget.backtracks[path_id] < budget.max_backtracks_per_path:
+        ok.add(Action.BACKTRACK)                                # rollback keeps >= 1 own reasoning step (no restart)
     if steps and budget.forks_used < budget.fork_budget and len(state.paths) < budget.max_paths:
         ok.add(Action.BRANCH)
     if len(reasoning) < budget.answer_min_steps and Action.CONTINUE in ok:

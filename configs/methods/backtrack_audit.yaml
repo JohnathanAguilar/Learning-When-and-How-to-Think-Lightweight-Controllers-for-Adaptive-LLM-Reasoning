@@ -1,0 +1,41 @@
+name: backtrack_audit
+method: stepwise
+policy: schedule              # scripted, for auditing BACKTRACK on real states only (not a reported method)
+schedule: {1: CONTINUE, 2: CONTINUE, 3: BACKTRACK, 5: ANSWER}   # n-th controller decision on path 0
+schedule_paths: [0]
+description: >-
+  Exercises BACKTRACK (targeted Jev locator, fallback one checkpoint) on real states for manual audit:
+  check state.discarded, that the active prefix ends at the rollback checkpoint, and that the
+  regenerated step differs from the discarded one.
+prompt_file: prompts/baselines/standard_cot.txt
+stepwise:
+  step_tokens: 120
+  paragraph_max_tokens: 512
+  stop: ["\n\n"]
+actions:
+  aux_temperature: 0.0
+  answer_mode: soft
+  answer_soft_max_tokens: 256
+  answer_max_tokens: 48
+  selector_max_tokens: 512
+  branch_mode: resample
+  backtrack_mode: targeted
+  backtrack_regen: resample
+  backtrack_jev_threshold: 0.15
+  jev_config: configs/jev.yaml
+budget:
+  max_completion_tokens: 6144
+  max_path_tokens: 4096
+  enabled_actions: [CONTINUE, BRANCH, BACKTRACK, ANSWER]
+  max_steps_per_path: 64
+  max_decisions_per_path: 8
+  max_paths: 2
+  fork_budget: 1
+  max_backtracks_per_path: 1
+executor:
+  enable_thinking: false
+  sampling:
+    temperature: 0.7
+    top_p: 0.8
+    top_k: 20
+  max_tokens: 4096
