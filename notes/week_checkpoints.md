@@ -467,3 +467,32 @@ per eligible action; 0 errors; 355/417 prompt-hash checked, the rest budget-chec
 
 Single rollouts per action, so these are noisy comparative evidence, not action labels. Merged:
 `data/memory/memory_v1.jsonl` (7,306 records; 150 with `paired_rollouts`, 417 trials attached).
+
+### Week 2 retrieval indexes — B3 / M (2026-11-26)
+
+`python scripts/build_index.py` → `data/indexes/memory_v1_bge-small/` (write-once; meta pins memory sha256 and
+encoder `BAAI/bge-small-en-v1.5@5c38ec7c`, CPU, 384-d, float16 on disk, 6.4 MB). Config: `configs/retrieval.yaml`.
+- **Question index (B3)**: 1,146 problem vectors (`question_key_text`). 22 long problems (GPQA) exceed 512 tokens and
+  are embedded from their first 512 tokens. B3 shows a **problem card**: stem, path-0 controller actions
+  (e.g. `CONTINUE×4, BACKTRACK@s3→s1, ANSWER@s6`), solved?, tokens.
+- **State index (M)**: 7,306 record vectors of the state-only text (600-char trace tail + previous actions + budget
+  bucket; max 475 tokens, none truncated). Score = 0.5·cos(question) + 0.5·cos(state); M shows the decision record
+  (trace tail, action taken → path/final outcome, tokens after, paired trials when present).
+- Both (and the seeded random control): same domain only, ≤1 memory per source problem, k = 3, ≤500 chars per
+  memory, never the memory's answer fields. Query keys come from `trajectory_builder.query_from_state`, unit-tested
+  to equal the stored keys. Query latency on CPU: ~70 ms median (first call loads the model, ~7 s).
+
+Leave-one-problem-out over the memory (`scripts/inspect_retrieval.py loo`; every record queried against the other
+problems, k = 3). Outcome AUC = neighbours' mean final success predicting the query's final success:
+
+| Domain | B3 outcome AUC | M outcome AUC | random AUC | M action agree (non-CONTINUE) | random action agree (non-CONTINUE) |
+|---|---|---|---|---|---|
+| MATH | 0.515 | **0.608** | 0.487 | 0.794 (0.100) | 0.759 (0.086) |
+| GPQA | **0.560** | 0.525 | 0.504 | 0.640 (0.109) | 0.554 (0.120) |
+| Game24 | **0.624** | 0.563 | 0.509 | 0.627 (0.174) | 0.498 (0.137) |
+
+Weak but above-random signal in both indexes. M predicts outcome better on MATH, while B3 does better on GPQA and
+Game24 (problem difficulty is mostly a property of the question there). Neighbour action agreement is barely
+above random for non-CONTINUE actions. These are offline proxies, not evidence that Jev will use the memories;
+B3 and M on dev are the real test. Next: wire `controller.memory: question|state|random` into
+`make_jev_policy` (view slot `retrieved_experiences`; log neighbour ids/scores) and fill the B3/M/random configs.

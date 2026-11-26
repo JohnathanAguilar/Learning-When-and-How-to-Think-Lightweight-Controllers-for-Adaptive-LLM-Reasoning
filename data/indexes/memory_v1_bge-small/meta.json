@@ -1,0 +1,38 @@
+{
+ "format": "egpc-index-v1",
+ "encoder": "BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+ "memory": "data/memory/memory_v1.jsonl",
+ "memory_sha256": "6665bf5e70e9fd69421772224cbe6d7b13ee1980f535504d5547921d091f1537",
+ "n_problems": 1146,
+ "n_states": 7306,
+ "by_domain": {
+  "game24": {
+   "problems": 300,
+   "states": 2791
+  },
+  "gpqa": {
+   "problems": 246,
+   "states": 1598
+  },
+  "math": {
+   "problems": 600,
+   "states": 2917
+  }
+ },
+ "question_tokens": {
+  "median": 55,
+  "p95": 318,
+  "max": 1610,
+  "limit": 512,
+  "n_over_limit": 22
+ },
+ "state_tokens": {
+  "median": 253,
+  "p95": 329,
+  "max": 475,
+  "limit": 512,
+  "n_over_limit": 0
+ },
+ "dim": 384,
+ "build_seconds": 472.6
+}

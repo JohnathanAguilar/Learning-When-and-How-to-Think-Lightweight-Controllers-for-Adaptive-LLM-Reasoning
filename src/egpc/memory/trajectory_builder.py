@@ -27,10 +27,26 @@ def budget_bucket(remaining: int | None, max_path: int | None) -> str:
     return "high" if f > 2 / 3 else "medium" if f > 1 / 3 else "low"
 
 
-def state_key_text(question: str, trace: str, previous: list[str], bucket: str) -> str:
+def state_only_text(trace: str, previous: list[str], bucket: str) -> str:
+    """The state part of the key without the problem (embedded separately so long problems can't truncate it)."""
     prev = ", ".join(previous[-6:]) or "none"
-    return (f"Problem: {question.strip()}\nRecent reasoning: {trace[-KEY_TRACE_CHARS:].strip()}\n"
-            f"Previous actions: {prev}\nRemaining budget: {bucket}")
+    return f"Recent reasoning: {trace[-KEY_TRACE_CHARS:].strip()}\nPrevious actions: {prev}\nRemaining budget: {bucket}"
+
+
+def state_key_text(question: str, trace: str, previous: list[str], bucket: str) -> str:
+    return f"Problem: {question.strip()}\n" + state_only_text(trace, previous, bucket)
+
+
+def record_state_text(r: MemoryRecord) -> str:
+    return state_only_text(r.recent_trace, r.previous_actions, budget_bucket(r.remaining_budget_tokens, r.max_path_tokens))
+
+
+def query_from_state(state: Any, path_id: int, remaining: int, max_path: int | None) -> dict[str, str]:
+    """Retrieval key texts for a live ReasoningState at a decision, built exactly like the stored records'."""
+    trace = _render_trace([{"idx": s.idx, "text": s.text} for s in state.path(path_id).steps])
+    previous = state.previous_actions(path_id)
+    return {"question": state.question.strip(),
+            "state": state_only_text(trace, previous, budget_bucket(remaining, max_path))}
 
 
 def _render_trace(steps: list[dict[str, Any]], chars: int = TRACE_CHARS) -> str:
