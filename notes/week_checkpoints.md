@@ -449,3 +449,21 @@ Pipeline (all JSONL; memory files are write-once):
 
 Smoke test (math_memory first 20, scratch outputs, not kept): 19/20, 68 transitions; 5 prefixes × eligible actions =
 13 trials, 0 errors, resume and write-once guards checked.
+
+### Week 2 memory — generated (2026-11-26)
+
+Pass 1 (frozen B2 v2; `results/logs/memory_pass1.log`): MATH 492/600 (82.0%), GPQA 99/248 (39.9%; 1 context-overflow
+error, `gpqa_ext_356`, excluded), Game24 201/300 (67.0%). Transitions: MATH 2,917, GPQA 1,598, Game24 2,791 =
+**7,306 records from 1,146 problems**.
+
+Pass 2 paired trials (`results/logs/memory_pass2_trials.log`; 150 prefixes, half from solved problems; 1 rollout
+per eligible action; 0 errors; 355/417 prompt-hash checked, the rest budget-checked):
+
+| Domain (prefixes) | CONTINUE | BRANCH | BACKTRACK |
+|---|---|---|---|
+| MATH (90) | 51/90 | 52/90 | 40/75 |
+| GPQA (30) | 13/30 | 13/30 | 10/22 |
+| Game24 (30) | 11/30 | 15/30 | 11/20 |
+
+Single rollouts per action, so these are noisy comparative evidence, not action labels. Merged:
+`data/memory/memory_v1.jsonl` (7,306 records; 150 with `paired_rollouts`, 417 trials attached).

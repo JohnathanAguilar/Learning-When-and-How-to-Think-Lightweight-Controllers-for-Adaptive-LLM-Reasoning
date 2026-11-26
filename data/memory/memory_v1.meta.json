@@ -1,0 +1,44 @@
+{
+  "schema_version": "mem-v1",
+  "transitions": [
+    "data/memory/transitions_math.jsonl",
+    "data/memory/transitions_gpqa.jsonl",
+    "data/memory/transitions_game24.jsonl"
+  ],
+  "trials": [
+    "data/memory/trials_math.jsonl",
+    "data/memory/trials_gpqa.jsonl",
+    "data/memory/trials_game24.jsonl"
+  ],
+  "n_trials_merged": 417,
+  "n_records": 7306,
+  "n_problems": 1146,
+  "problem_accuracy": 0.6911,
+  "by_action": {
+    "ANSWER": {
+      "n": 695,
+      "final_correct": 535,
+      "paired": 12
+    },
+    "BACKTRACK": {
+      "n": 453,
+      "final_correct": 162,
+      "paired": 9
+    },
+    "BRANCH": {
+      "n": 314,
+      "final_correct": 164,
+      "paired": 15
+    },
+    "CONTINUE": {
+      "n": 5844,
+      "final_correct": 3242,
+      "paired": 114
+    }
+  },
+  "by_domain": {
+    "math": 2917,
+    "gpqa": 1598,
+    "game24": 2791
+  }
+}
