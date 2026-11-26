@@ -496,3 +496,18 @@ Game24 (problem difficulty is mostly a property of the question there). Neighbou
 above random for non-CONTINUE actions. These are offline proxies, not evidence that Jev will use the memories;
 B3 and M on dev are the real test. Next: wire `controller.memory: question|state|random` into
 `make_jev_policy` (view slot `retrieved_experiences`; log neighbour ids/scores) and fill the B3/M/random configs.
+
+### B3 / M / random memory wired into Jev (2026-11-26)
+
+`controller.memory: none | question | state | random` in `make_jev_policy`. Only when Jev is actually called
+(≥ 2 eligible actions), the retriever is queried with `query_from_state` (same key as the stored records), the
+k = 3 snippets go into the view's `retrieved_experiences`, and the decision's `controller_log` entry records
+`memory = {mode, domain, hits [{id, score}], chars, latency_s}`. The current problem id is always excluded. The
+domain comes from the dataset kind (`run_baseline.py` sets `controller.domain`). The index and encoder are loaded
+once per process and warmed up before timing; records gain `retrieval_calls` / `retrieval_latency_s`.
+Configs: `b3_jev_question_memory`, `m_jev_state_memory`, `abl_random_memory`. A test checks that they equal B2
+except for `controller.memory` (same frozen v2 actions, budget, Jev, executor).
+
+Smoke runs (3 + 3 + 3 + 2 dev problems; scratch, deleted): 0 errors and 0 Jev fallbacks. Memories reach Jev at
+~1,500 chars per decision, which raises Jev input from ~1,060 tokens per call (B2, Game24 dev) to ~1,500 (≈ $0.00002
+per call). Retrieval ≈ 0.1 s per call on CPU for B3/M, ≈ 5 ms for random.

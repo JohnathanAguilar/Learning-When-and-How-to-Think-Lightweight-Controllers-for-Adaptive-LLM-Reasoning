@@ -1,0 +1,20 @@
+name: m_jev_state_memory
+method: stepwise
+policy: jev
+use_frozen_actions: true      # actions_frozen v2: CONTINUE / BRANCH / BACKTRACK (one_checkpoint) / ANSWER
+description: >-
+  M (proposed): B2 plus state retrieval. Before each Jev call, the k = 3 training decision states most similar
+  to the current one (0.5 question + 0.5 recent-trace tail / previous actions / budget bucket; same domain, one
+  per problem) are shown with the action taken there, its outcome and any paired trials, <= 500 chars each.
+  Everything else is identical to B2 / B3.
+controller:
+  jev_config: configs/jev.yaml
+  recent_chars: 1500
+  memory: state               # src/egpc/memory/retrieval.py; index from configs/retrieval.yaml
+  retrieval_config: configs/retrieval.yaml
+  max_concurrency: 8
+budget:                       # shared setting for B2 / B3 / M / A2
+  max_completion_tokens: 6144
+  max_path_tokens: 4096
+executor:
+  max_tokens: 4096

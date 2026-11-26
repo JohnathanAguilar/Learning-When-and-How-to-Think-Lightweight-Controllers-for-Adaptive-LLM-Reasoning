@@ -123,6 +123,9 @@ class ReasoningState:
                 "jev_input_tokens": sum(c.get("input_tokens", 0) for c in jev),
                 "jev_cost_usd": sum(c.get("cost_usd", 0.0) for c in jev),
                 "jev_latency_s": round(sum(c.get("latency_s", 0.0) for c in jev), 4),
+                "retrieval_calls": sum("memory" in c for c in self.controller_log),
+                "retrieval_latency_s": round(sum(c["memory"]["latency_s"] for c in self.controller_log
+                                                 if "memory" in c), 4),
                 "jev_verify_calls": len(self.jev_verify_log),
                 "jev_verify_cost_usd": sum(c.get("cost_usd", 0.0) for c in self.jev_verify_log),
                 "backtrack_jev_calls": len(self.backtrack_log),

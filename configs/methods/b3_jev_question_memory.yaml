@@ -1,0 +1,19 @@
+name: b3_jev_question_memory
+method: stepwise
+policy: jev
+use_frozen_actions: true      # actions_frozen v2: CONTINUE / BRANCH / BACKTRACK (one_checkpoint) / ANSWER
+description: >-
+  B3: B2 plus question retrieval. Before each Jev call, the k = 3 training problems most similar to the current
+  question (same domain) are shown as problem cards (their controller actions + outcome), <= 500 chars each.
+  Everything else is identical to B2 (same frozen Jev, executor, actions, budget, controller view).
+controller:
+  jev_config: configs/jev.yaml
+  recent_chars: 1500
+  memory: question            # src/egpc/memory/retrieval.py; index from configs/retrieval.yaml
+  retrieval_config: configs/retrieval.yaml
+  max_concurrency: 8
+budget:                       # shared setting for B2 / B3 / M / A2
+  max_completion_tokens: 6144
+  max_path_tokens: 4096
+executor:
+  max_tokens: 4096

@@ -124,3 +124,80 @@ def test_live_query_key_matches_stored_record_key():
 def test_domain_mapping():
     assert [domain_for(k) for k in ("math500", "aime2024", "math_dev2", "gpqa_diamond", "game24")] == \
         ["math", "math", "math", "gpqa", "game24"]
+
+
+# ------------------------------------------------------------------ wiring into the Jev policy
+from egpc.actions import Action  # noqa: E402
+from egpc.budget import Budget  # noqa: E402
+from egpc.controller.jev_controller import make_jev_policy  # noqa: E402
+from egpc.utils.config import load_config  # noqa: E402
+from tests.test_jev_controller import FakeJev, state_with_steps  # noqa: E402
+
+
+class SpyRetriever:
+    def __init__(self, inner=None):
+        self.inner, self.calls = inner, []
+
+    def retrieve(self, query, domain, exclude_problem_ids=()):
+        self.calls.append((query, domain, set(exclude_problem_ids)))
+        if self.inner:
+            return self.inner.retrieve(query, domain, exclude_problem_ids)
+        from egpc.memory.retrieval import Hit
+        return [Hit("m1", "m1", 0.9, "memory one"), Hit("m2", "m2", 0.8, "memory two")]
+
+
+def test_policy_puts_memories_in_view_and_logs_neighbours():
+    import asyncio
+    jev, spy = FakeJev(["BRANCH"]), SpyRetriever()
+    policy = make_jev_policy({"memory": "state", "domain": "math"}, jev=jev, retriever=spy)
+    st, budget = state_with_steps(2), Budget(max_completion_tokens=2000, max_path_tokens=1000)
+    st.action_log = [{"path": 0, "action": "CONTINUE"}, {"path": 0, "action": "CONTINUE"}]
+    a = asyncio.run(policy(st, 0, budget, [Action.CONTINUE, Action.BRANCH, Action.ANSWER]))
+    assert a == Action.BRANCH
+    view = jev.sent[0][0]
+    assert view["retrieved_experiences"] == ["memory one", "memory two"]
+    query, domain, excl = spy.calls[0]
+    assert domain == "math" and excl == {"p"}
+    assert query == query_from_state(st, 0, budget.remaining_for(0), 1000)
+    log = st.controller_log[-1]["memory"]
+    assert log["mode"] == "state" and [h["id"] for h in log["hits"]] == ["m1", "m2"] and log["chars"] == 20
+    asyncio.run(policy(st, 0, budget, [Action.CONTINUE]))           # forced: no Jev call, no retrieval
+    assert len(spy.calls) == 1 and "memory" not in st.controller_log[-1]
+    assert st.totals()["retrieval_calls"] == 1
+
+
+def test_policy_with_real_index_question_mode(memory_file, tmp_path):
+    import asyncio
+    ix = built(memory_file, tmp_path)
+    jev = FakeJev(["CONTINUE"])
+    policy = make_jev_policy({"memory": "question", "domain": "game24"}, jev=jev,
+                             retriever=Retriever(ix, FakeEncoder(), "question", CFG))
+    st = state_with_steps(1)
+    asyncio.run(policy(st, 0, Budget(), [Action.CONTINUE, Action.ANSWER]))
+    mems = jev.sent[0][0]["retrieved_experiences"]
+    assert len(mems) == 2 and all(m.startswith("Similar problem: Solve this numbers") for m in mems)
+
+
+def test_memory_requires_domain_and_valid_mode():
+    with pytest.raises(ValueError, match="domain"):
+        make_jev_policy({"memory": "state"}, jev=FakeJev([]))
+    with pytest.raises(ValueError, match="memory"):
+        make_jev_policy({"memory": "states", "domain": "math"}, jev=FakeJev([]))
+    make_jev_policy({"memory": "none"}, jev=FakeJev([]))
+
+
+def test_b3_m_random_configs_differ_from_b2_only_in_memory():
+    def strip(path):
+        m = load_config(path)["method"]
+        m.pop("name"), m.pop("description")
+        c = m["controller"]
+        mode = c.pop("memory")
+        c.pop("retrieval_config", None)
+        return mode, m
+    b2_mode, b2 = strip("configs/methods/b2_jev_adaptive.yaml")
+    assert b2_mode == "none"
+    for path, mode in [("configs/methods/b3_jev_question_memory.yaml", "question"),
+                       ("configs/methods/m_jev_state_memory.yaml", "state"),
+                       ("configs/methods/abl_random_memory.yaml", "random")]:
+        got_mode, m = strip(path)
+        assert got_mode == mode and m == b2, path

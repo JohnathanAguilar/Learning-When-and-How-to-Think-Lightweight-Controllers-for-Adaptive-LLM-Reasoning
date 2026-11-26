@@ -8,7 +8,7 @@ description: >-
 controller:
   jev_config: configs/jev.yaml
   recent_chars: 1500          # tail of the labelled trace shown to Jev
-  memory: none                # B3 = question retrieval, M = state retrieval (Week 2)
+  memory: none                # B3 = question, M = state, abl_random_memory = random (configs/retrieval.yaml)
   max_concurrency: 8
 budget:                       # shared setting for B2 / B3 / M / A2
   max_completion_tokens: 6144

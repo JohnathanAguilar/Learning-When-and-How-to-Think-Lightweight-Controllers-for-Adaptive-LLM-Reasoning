@@ -1,0 +1,18 @@
+name: abl_random_memory
+method: stepwise
+policy: jev
+use_frozen_actions: true      # actions_frozen v2: CONTINUE / BRANCH / BACKTRACK (one_checkpoint) / ANSWER
+description: >-
+  Shuffled-memory control for M: k = 3 random same-domain training decision records (seeded by the query),
+  rendered exactly like M's, <= 500 chars each. Separates relevant experience from merely longer Jev input.
+controller:
+  jev_config: configs/jev.yaml
+  recent_chars: 1500
+  memory: random              # src/egpc/memory/retrieval.py; index from configs/retrieval.yaml
+  retrieval_config: configs/retrieval.yaml
+  max_concurrency: 8
+budget:                       # shared setting for B2 / B3 / M / A2
+  max_completion_tokens: 6144
+  max_path_tokens: 4096
+executor:
+  max_tokens: 4096
