@@ -1,0 +1,164 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 4607.29it/s]
+Running m_jev_state_memory on 150 math_dev2/train questions -> /workspace/CS269/results/runs/20261126-135113_m_jev_state_memory_math_dev2
+[1/150] mathtrain_0557 pred=28 gold=28 OK tok=205 
+[2/150] mathtrain_0485 pred=4 gold=4 OK tok=199 
+[3/150] mathtrain_0250 pred=640 gold=640 OK tok=320 
+[4/150] mathtrain_0164 pred=\frac{10}{21} gold=\frac{10}{21} OK tok=351 
+[5/150] mathtrain_0208 pred=68 gold=68 OK tok=379 
+[6/150] mathtrain_0463 pred=y = -2x + 1 gold=y=-2x+1 OK tok=398 
+[7/150] mathtrain_0579 pred=7 gold=7 OK tok=375 
+[8/150] mathtrain_0692 pred=26x^2 + 30x gold=26x^2+30x OK tok=183 
+[9/150] mathtrain_0438 pred=32 gold=32 OK tok=500 
+[10/150] mathtrain_0320 pred=5 gold=5 OK tok=456 
+[11/150] mathtrain_0005 pred=(3, -1) gold=(3, -1) OK tok=456 
+[12/150] mathtrain_0414 pred=19 gold=19 OK tok=411 
+[13/150] mathtrain_0592 pred=10 gold=10 OK tok=457 
+[14/150] mathtrain_0601 pred=4 gold=4 OK tok=368 
+[15/150] mathtrain_0149 pred=39 gold=39 OK tok=563 
+[16/150] mathtrain_0576 pred=51 gold=51 OK tok=539 
+[17/150] mathtrain_1054 pred=65 gold=65 OK tok=245 
+[18/150] mathtrain_1181 pred=6 gold=6 OK tok=176 
+[19/150] mathtrain_1328 pred=-4 - 6i gold=-4-6i OK tok=146 
+[20/150] mathtrain_0421 pred=6.2 gold=6.2 OK tok=608 
+[21/150] mathtrain_0786 pred=(-1, 0] gold=(-1,0] OK tok=412 
+[22/150] mathtrain_1127 pred=\frac{4}{7} gold=\frac{4}{7} OK tok=345 
+[23/150] mathtrain_0835 pred=750 gold=751 X tok=464 
+[24/150] mathtrain_1170 pred=52.5 gold=\frac{105}{2} OK tok=403 
+[25/150] mathtrain_1566 pred=7 gold=7 OK tok=187 
+[26/150] mathtrain_1176 pred=4 gold=4 OK tok=408 
+[27/150] mathtrain_1283 pred=1 gold=1 OK tok=415 
+[28/150] mathtrain_1350 pred=-\frac{1}{7} gold=-\frac{1}{7} OK tok=410 
+[29/150] mathtrain_0089 pred=0 gold=0 OK tok=1103 
+[30/150] mathtrain_1863 pred=1000000 gold=1,\!000,\!000 OK tok=244 
+[31/150] mathtrain_1553 pred=\frac{2}{25} - \frac{14}{25}i gold=\frac{2}{25} - \frac{14}{25}i OK tok=447 
+[32/150] mathtrain_1514 pred=(5, 7) gold=(5,7) OK tok=476 
+[33/150] mathtrain_2231 pred=120 gold=120 OK tok=287 
+[34/150] mathtrain_1791 pred=\frac{15}{56} gold=\frac{15}{56} OK tok=452 
+[35/150] mathtrain_1373 pred=\frac{29}{4} gold=\frac{29}{4} OK tok=653 
+[36/150] mathtrain_1517 pred=63 gold=63 OK tok=650 
+[37/150] mathtrain_1049 pred=91 gold=91 OK tok=956 
+[38/150] mathtrain_1842 pred=\frac{7}{15} gold=\frac{7}{15} OK tok=640 
+[39/150] mathtrain_1868 pred=\frac{5}{12} gold=\frac{5}{12} OK tok=548 
+[40/150] mathtrain_2268 pred=\frac{2}{5} gold=\frac{2}{5} OK tok=413 
+[41/150] mathtrain_2290 pred=100000 gold=100,\!000 OK tok=381 
+[42/150] mathtrain_1402 pred=-3 gold=-3 OK tok=891 
+[43/150] mathtrain_1676 pred=(-4, 4) gold=(-4,4) OK tok=762 
+[44/150] mathtrain_0767 pred=-30.5 gold=a=-30.5 OK tok=1296 
+[45/150] mathtrain_2106 pred=758 gold=758 OK tok=800 
+[46/150] mathtrain_2586 pred=343 gold=343 OK tok=560 
+[47/150] mathtrain_3344 pred=70 gold=110^\circ X tok=269 
+[48/150] mathtrain_2607 pred=30 gold=30 OK tok=639 
+[49/150] mathtrain_3276 pred=-1 gold=-1 OK tok=419 
+[50/150] mathtrain_3193 pred=100 gold=100 OK tok=450 
+[51/150] mathtrain_2234 pred=\frac{9}{128} gold=\frac{1}{16} X tok=1154 
+[52/150] mathtrain_2385 pred=320 gold=320 OK tok=1003 
+[53/150] mathtrain_2745 pred=135^\circ gold=135 OK tok=896 
+[54/150] mathtrain_3513 pred=0 gold=0 OK tok=431 
+[55/150] mathtrain_3530 pred=(-9x^2 + x + 2)(9x^2 + x + 2) gold=(-9x^2+x+2)(9x^2+x+2) OK tok=464 
+[56/150] mathtrain_2986 pred=90 gold=83^\circ X tok=934 
+[57/150] mathtrain_3023 pred=14 gold=14 OK tok=942 
+[58/150] mathtrain_2452 pred=24310 gold=24310 OK tok=1635 
+[59/150] mathtrain_3589 pred=\frac{25}{84} gold=\frac{25}{84} OK tok=645 
+[60/150] mathtrain_3393 pred=(a, b) = (1, 15) gold=(1,15) OK tok=1036 
+[61/150] mathtrain_3714 pred=6 gold=6 OK tok=598 
+[62/150] mathtrain_3420 pred=\frac{5}{6} gold=\frac56 OK tok=1089 
+[63/150] mathtrain_3932 pred=1 gold=1 OK tok=428 
+[64/150] mathtrain_3740 pred=38 gold=38 OK tok=769 
+[65/150] mathtrain_3754 pred=-4 gold=-4 OK tok=665 
+[66/150] mathtrain_2921 pred=74 gold=26 X tok=1655 
+[67/150] mathtrain_3537 pred=-1 gold=-1 OK tok=1152 
+[68/150] mathtrain_3970 pred=\frac{10499}{100} gold=104.99 OK tok=676 
+[69/150] mathtrain_3162 pred=16\pi gold=32\pi-64 X tok=2663 
+[70/150] mathtrain_4085 pred=22 gold=22 OK tok=531 
+[71/150] mathtrain_4049 pred=\frac{9}{2} gold=\frac{9}{2} OK tok=699 
+[72/150] mathtrain_3717 pred=-2^{49} gold=-2^{49} OK tok=1454 
+[73/150] mathtrain_4147 pred=502 gold=502 OK tok=550 
+[74/150] mathtrain_2641 pred=6 gold=6 OK tok=2473 
+[75/150] mathtrain_4100 pred=4 gold=2 \sqrt{6} X tok=754 
+[76/150] mathtrain_3997 pred=9 gold=9 OK tok=1262 
+[77/150] mathtrain_4916 pred=38 gold=38 OK tok=256 
+[78/150] mathtrain_4192 pred=3 - i gold=3 - i OK tok=559 
+[79/150] mathtrain_4019 pred=3 gold=4 X tok=1393 
+[80/150] mathtrain_4024 pred=\frac{1}{32} gold=\frac{1}{32} OK tok=1421 
+[81/150] mathtrain_4243 pred=1 gold=1 OK tok=736 
+[82/150] mathtrain_4921 pred=7 gold=7 OK tok=573 
+[83/150] mathtrain_4802 pred=\frac{1}{44} gold=\frac{1}{44} OK tok=833 
+[84/150] mathtrain_4945 pred=3 gold=3 OK tok=562 
+[85/150] mathtrain_4326 pred=753 gold=753 OK tok=911 
+[86/150] mathtrain_4967 pred=168 gold=168 OK tok=574 
+[87/150] mathtrain_3744 pred=1 gold=\frac78 X tok=2441 
+[88/150] mathtrain_4982 pred=1125 gold=1125 OK tok=518 
+[89/150] mathtrain_5025 pred=0.4625 gold=0.4625 OK tok=469 
+[90/150] mathtrain_4180 pred=2 gold=2 OK tok=1561 
+[91/150] mathtrain_5072 pred=140 gold=140 OK tok=358 
+[92/150] mathtrain_4290 pred=0 gold=0 OK tok=1311 
+[93/150] mathtrain_5446 pred=8:34 \text{ PM} gold=8\!:\!34 \text{ p.m.} OK tok=270 
+[94/150] mathtrain_5370 pred=3 gold=3 OK tok=293 
+[95/150] mathtrain_5359 pred=2104_5 gold=2104_5 OK tok=404 
+[96/150] mathtrain_5144 pred=5 gold=5 OK tok=495 
+[97/150] mathtrain_4993 pred=99 gold=99 OK tok=1200 
+[98/150] mathtrain_5405 pred=26 gold=26 OK tok=404 
+[99/150] mathtrain_4575 pred=\text{(C) } p + s = 0 gold=\text{(C)} X tok=1516 
+[100/150] mathtrain_5722 pred=21 gold=21 OK tok=267 
+[101/150] mathtrain_5783 pred=2.75 gold=\$2.75 OK tok=179 
+[102/150] mathtrain_4142 pred=-1941 gold=-1941 OK tok=2362 
+[103/150] mathtrain_5901 pred=27 gold=27 OK tok=146 
+[104/150] mathtrain_5939 pred=750 gold=\$750 OK tok=161 
+[105/150] mathtrain_5469 pred=1 gold=1 OK tok=573 
+[106/150] mathtrain_6060 pred=24.6 gold=24.6 OK tok=155 
+[107/150] mathtrain_5556 pred=0.75 gold=15 X tok=684 
+[108/150] mathtrain_5456 pred=6 gold=6 OK tok=645 
+[109/150] mathtrain_5762 pred=120 gold=120 OK tok=535 
+[110/150] mathtrain_5950 pred=60 gold=60 OK tok=244 
+[111/150] mathtrain_5510 pred=7 gold=7 OK tok=708 
+[112/150] mathtrain_3479 pred=14 gold=35 X tok=4100 TRUNC 
+[113/150] mathtrain_3686 pred=36 gold=\frac{400}{11} X tok=3664 
+[114/150] mathtrain_6202 pred=37 gold=37 OK tok=229 
+[115/150] mathtrain_6087 pred=14 gold=14 OK tok=317 
+[116/150] mathtrain_3841 pred=\frac{76}{15} gold=5 X tok=3674 
+[117/150] mathtrain_6415 pred=40 gold=40 OK tok=213 
+[118/150] mathtrain_5765 pred=12 gold=8 X tok=906 
+[119/150] mathtrain_5810 pred=9 gold=9 OK tok=866 
+[120/150] mathtrain_6373 pred=C gold=C OK tok=474 
+[121/150] mathtrain_6183 pred=50\sqrt{3} gold=50\sqrt{3} OK tok=617 
+[122/150] mathtrain_5274 pred=40 gold=112 X tok=1642 
+[123/150] mathtrain_5921 pred=15 gold=15 OK tok=906 
+[124/150] mathtrain_6528 pred=428 gold=428\text{ square centimeters} OK tok=393 
+[125/150] mathtrain_6500 pred=33.\overline{3}\% gold=20\% X tok=537 
+[126/150] mathtrain_6358 pred=12354 gold=12354 OK tok=673 
+[127/150] mathtrain_6515 pred=183 gold=183 OK tok=529 
+[128/150] mathtrain_6769 pred=(5, \pi, -8) gold=(5,\pi,-8) OK tok=424 
+[129/150] mathtrain_6720 pred=15 gold=15 OK tok=544 
+[130/150] mathtrain_7110 pred=(0, -5, 4) gold=(0, -5, 4) OK tok=353 
+[131/150] mathtrain_6154 pred=120^\circ gold=60^\circ X tok=1221 
+[132/150] mathtrain_7126 pred=y = 2x - 13 gold=y = 2x - 13 OK tok=338 
+[133/150] mathtrain_6635 pred=\frac{3}{4} gold=\frac34 OK tok=869 
+[134/150] mathtrain_6896 pred=(1, 2) gold=(1,2) OK tok=680 
+[135/150] mathtrain_6794 pred=2\pi gold=3 \pi X tok=692 
+[136/150] mathtrain_6792 pred=(5, 7, 4) gold=(5,7,4) OK tok=798 
+[137/150] mathtrain_7356 pred=8 gold=8 OK tok=269 
+[138/150] mathtrain_7296 pred=\text{E} gold=\text{(E)} OK tok=464 
+[139/150] mathtrain_7209 pred=\begin{pmatrix}
+0 & 8 & 2 \\
+-8 & 0 & -5 \\
+-2 & 5 & 0
+\end{pmatrix} gold=\begin{pmatrix} 0 &  8 & 2 \\ -8 & 0 & -5 \\ -2 & 5 & 0 \end{pmatrix} OK tok=787 
+[140/150] mathtrain_6278 pred=150 gold=114\text{ square units} X tok=2007 
+[141/150] mathtrain_7325 pred=\frac{3}{5} gold=\frac{3}{5} OK tok=564 
+[142/150] mathtrain_7276 pred=\begin{pmatrix}
+-7 & -4 & 0 \\
+-5 & -3 & 0 \\
+0 & 0 & 1
+\end{pmatrix} gold=\begin{pmatrix} -7 & -4 & 0 \\ -5 & -3 & 0 \\ 0 & 0 & 1 \end{pmatrix} OK tok=855 
+[143/150] mathtrain_7113 pred=994 gold=994 OK tok=1119 
+[144/150] mathtrain_6969 pred=\begin{pmatrix} 0 & 0 \\ 0 & 0 \end{pmatrix} gold=\begin{pmatrix} 0 & 0 \\ 0 & 0 \end{pmatrix} OK tok=1497 
+[145/150] mathtrain_7224 pred=\frac{287}{8} gold=200 X tok=1504 
+[146/150] mathtrain_7335 pred=\left( \frac{3}{13}, \frac{10}{13} \right) gold=\left( -\frac{3}{7}, \frac{10}{7} \right) X tok=1460 
+[147/150] mathtrain_7258 pred=61.27 gold=\frac{229}{8} X tok=1830 
+[148/150] mathtrain_5298 pred=3651 gold=375 X tok=4101 TRUNC 
+[149/150] mathtrain_7382 pred=670 gold=335 X tok=1645 
+[150/150] mathtrain_6230 pred=32 gold=14 \text{ right triangles} X tok=3579 
+
+accuracy 124/150 = 0.827 [0.758, 0.879] | truncated 2 | errors 0 | mean completion tokens 822 | wall 368.2s
+results: /workspace/CS269/results/runs/20261126-135113_m_jev_state_memory_math_dev2

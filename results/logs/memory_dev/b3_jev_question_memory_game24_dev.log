@@ -1,0 +1,106 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 4376.99it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Running b3_jev_question_memory on 100 game24_dev/train questions -> /workspace/CS269/results/runs/20261126-145747_b3_jev_question_memory_game24_dev
+[1/100] game24_0806 pred=((11 - 5) \times 2) \times 2 gold=2 2 5 11 OK tok=307 
+[2/100] game24_0804 pred=6 \times (8 - (5 - 1)) gold=1 5 6 8 OK tok=730 
+[3/100] game24_0812 pred=(8 \times 5) - (9 + 7) gold=5 7 8 9 OK tok=527 
+[4/100] game24_0802 pred=(12 \div (13 - 7)) \times 12 gold=7 12 12 13 OK tok=964 
+[5/100] game24_0809 pred=(10 - 6) \times 3 \times 2 gold=2 3 6 10 OK tok=1090 
+[6/100] game24_0800 pred=(11 - 1) + 5 + 9 gold=1 5 9 11 OK tok=1246 
+[7/100] game24_0807 pred=9 + 5 + 8 + 2 gold=2 5 8 9 OK tok=1792 
+[8/100] game24_0810 pred=(5 + 1) \times (7 - 3) gold=1 3 5 7 OK tok=1251 
+[9/100] game24_0814 pred=8 \times (8 - (13 - 8)) gold=8 8 8 13 OK tok=1277 
+[10/100] game24_0815 pred=(11 \times 3) - 6 - 3 gold=3 3 6 11 OK tok=1464 
+[11/100] game24_0824 pred=9 \times 2 + (7 - 1) gold=1 2 7 9 OK tok=351 
+[12/100] game24_0818 pred=(7 \times 4) - 11 + 7 gold=4 7 7 11 OK tok=1169 
+[13/100] game24_0825 pred=(13 - 1) \times (11 - 9) gold=1 9 11 13 OK tok=327 
+[14/100] game24_0817 pred=(8 + 8) + (10 - 2) gold=2 8 8 10 OK tok=1360 
+[15/100] game24_0829 pred=13 + (10 + 5 - 4) gold=4 5 10 13 OK tok=896 
+[16/100] game24_0828 pred=(1 + 1) \times 10 + 4 gold=1 1 4 10 OK tok=891 
+[17/100] game24_0830 pred=9 \times 2 + 3 + 3 gold=2 3 3 9 OK tok=875 
+[18/100] game24_0801 pred=11 + 11 + (10 - 2) gold=2 10 11 11 X tok=6216 TRUNC 
+[19/100] game24_0811 pred=13 - 10 + 5 \times 1 gold=1 5 10 13 X tok=6201 TRUNC 
+[20/100] game24_0805 pred=(11 \times 2) + (3 + 2) - 3 gold=2 2 3 11 X tok=6162 
+[21/100] game24_0813 pred=12 \times (11 - 5) - 12 gold=5 11 12 12 X tok=6192 TRUNC 
+[22/100] game24_0835 pred=(12 - 9) \times (11 - 3) gold=3 9 11 12 OK tok=331 
+[23/100] game24_0816 pred=8 \times (3 + (9 - 7)) gold=3 7 8 9 X tok=6682 TRUNC 
+[24/100] game24_0820 pred=5 \times 3 + 9 = 24 gold=3 5 5 9 X tok=6260 TRUNC 
+[25/100] game24_0826 pred=(8 \times 2) + (6 + 2) gold=2 2 6 8 OK tok=3778 
+[26/100] game24_0834 pred=(7 \times 3) + (10 - 7) gold=3 7 7 10 OK tok=1158 
+[27/100] game24_0808 pred=(11 + 3) \times (4 - 2) gold=2 3 4 11 X tok=4679 
+[28/100] game24_0803 pred=12 + 10 + (10 \div 5) gold=5 10 10 12 OK tok=4671 
+[29/100] game24_0833 pred=(12 \div (6 \div 4)) \times 3 gold=3 4 6 12 OK tok=2106 
+[30/100] game24_0843 pred=10 + 6 + 9 - 1 gold=1 6 9 10 OK tok=299 
+[31/100] game24_0819 pred=((12 - 8) \times 3) \times 2 gold=2 3 8 12 OK tok=4896 
+[32/100] game24_0841 pred=(6 + 6) \times (8 - 6) gold=6 6 6 8 OK tok=1411 
+[33/100] game24_0846 pred=(11 - (6 / 2)) \times 3 gold=2 3 6 11 OK tok=356 
+[34/100] game24_0821 pred=(6 \times 5) - (12 \div (7 - 5)) gold=5 6 7 12 X tok=5413 
+[35/100] game24_0822 pred=(4 \times (3 + 2)) + 4 gold=2 3 4 4 OK tok=4354 
+[36/100] game24_0845 pred=12 \times (8 - (9 - 3)) gold=3 8 9 12 OK tok=717 
+[37/100] game24_0840 pred=(9 + 9) + (11 - 5) gold=5 9 9 11 OK tok=2015 
+[38/100] game24_0851 pred=(7 - (5 / 5)) \times 4 gold=4 5 5 7 OK tok=192 
+[39/100] game24_0852 pred=(11 + 8) + 3 + 2 gold=2 3 8 11 OK tok=511 
+[40/100] game24_0823 pred=(3 \times (3 + 3)) + 9 - 3 gold=3 3 3 9 X tok=5237 
+[41/100] game24_0853 pred=(13 - 7) \times (8 - 4) gold=4 7 8 13 OK tok=418 
+[42/100] game24_0847 pred=(9 - 5) \times (4 + 2) gold=2 4 5 9 OK tok=1368 
+[43/100] game24_0856 pred=(9 + 3) \times (5 - 3) gold=3 3 5 9 OK tok=398 
+[44/100] game24_0832 pred=6 \times 4 + (10 - 3) gold=3 4 6 10 X tok=6238 TRUNC 
+[45/100] game24_0849 pred=9 \times 2 + (4 + 2) gold=2 2 4 9 OK tok=1213 
+[46/100] game24_0827 pred=12 \times (8 \div (9 - 5)) gold=5 8 9 12 OK tok=4911 
+[47/100] game24_0831 pred=(9 \times (4 - (3 / 3))) - 3 gold=3 3 4 9 X tok=4497 
+[48/100] game24_0859 pred=(9 + 3) \times (6 \div 3) gold=3 3 6 9 OK tok=301 
+[49/100] game24_0858 pred=4 \times 4 = 16 gold=4 9 12 12 X tok=390 
+[50/100] game24_0837 pred=9 \times (4 - (5 - 3)) gold=3 4 5 9 X tok=6211 TRUNC 
+[51/100] game24_0836 pred=7 \times (4 - (4 / 2)) gold=2 4 4 7 X tok=6187 TRUNC 
+[52/100] game24_0854 pred=(6 \times 6) \div (12 \div 8) gold=6 6 8 12 OK tok=2341 
+[53/100] game24_0850 pred=(8 \times (6 \div 2)) \times (8 \div 8) gold=2 6 8 8 X tok=2089 
+[54/100] game24_0862 pred=4 \times (7 - (5 - 4)) gold=4 4 5 7 OK tok=819 
+[55/100] game24_0860 pred=(13 - 3) + 9 + 5 gold=3 5 9 13 OK tok=1343 
+[56/100] game24_0869 pred=8 \times (6 \div (8 - 6)) gold=6 6 8 8 OK tok=327 
+[57/100] game24_0870 pred=(9 + 9) + (10 - 4) gold=4 9 9 10 OK tok=940 
+[58/100] game24_0844 pred=6 \times (5 - (10 - 2)) gold=2 5 6 10 X tok=6216 TRUNC 
+[59/100] game24_0871 pred=(9 - 3) \times (7 - 3) gold=3 3 7 9 OK tok=806 
+[60/100] game24_0838 pred=(12 \times 4) \div (7 - 5) gold=4 5 7 12 OK tok=4596 
+[61/100] game24_0839 pred=(9 \times 2) + (13 - 7) gold=2 7 9 13 OK tok=4966 
+[62/100] game24_0867 pred=(8 + 8) + (11 - 3) gold=3 8 8 11 OK tok=1639 
+[63/100] game24_0848 pred=12 \div (11 - 7) \times (4 + 7) gold=4 7 11 12 X tok=6256 TRUNC 
+[64/100] game24_0876 pred=(10 - 6) + (11 + 9) gold=6 9 10 11 OK tok=504 
+[65/100] game24_0872 pred=(9 - 1) \times (10 - 7) gold=1 7 9 10 OK tok=935 
+[66/100] game24_0842 pred=12 \times (12 \div (7 - 1)) gold=1 7 12 12 OK tok=4689 
+[67/100] game24_0878 pred=(10 \times 2) + (5 - 1) gold=1 2 5 10 OK tok=434 
+[68/100] game24_0880 pred=(13 + 13) - (12 / 6) gold=6 12 13 13 OK tok=625 
+[69/100] game24_0855 pred=8 \times (9 - 6) + (5 - 5) gold=5 6 8 9 X tok=6201 TRUNC 
+[70/100] game24_0874 pred=(3 \times 5) + (3 \times 3) gold=3 3 3 5 OK tok=1468 
+[71/100] game24_0881 pred=(10 - 6) \times (3 + 3) gold=3 3 6 10 OK tok=1029 
+[72/100] game24_0861 pred=(13 - 8) \times (7 - 3) gold=3 7 8 13 X tok=6236 TRUNC 
+[73/100] game24_0884 pred=(7 \times (10 - 6)) - 4 gold=4 6 7 10 OK tok=917 
+[74/100] game24_0864 pred=(13 - (6 / 2)) \times 4 gold=2 4 6 13 X tok=6185 TRUNC 
+[75/100] game24_0886 pred=(11 - 3) \times (9 - 6) gold=3 6 9 11 OK tok=665 
+[76/100] game24_0887 pred=(13 - 7) \times (9 - 5) gold=5 7 9 13 OK tok=909 
+[77/100] game24_0865 pred=12 \times (9 - 7) + (6 - 6) gold=6 7 9 12 X tok=6202 TRUNC 
+[78/100] game24_0868 pred=8 \times 3 gold=2 3 4 10 X tok=6186 TRUNC 
+[79/100] game24_0857 pred=((11 - 7) \times 5) + 4 gold=4 5 7 11 OK tok=4456 
+[80/100] game24_0863 pred=(11 - 5) \times (5 - 1) gold=1 5 5 11 OK tok=4540 
+[81/100] game24_0892 pred=6 \times (5 - (4 - 3)) gold=3 4 5 6 OK tok=743 
+[82/100] game24_0894 pred=9 + 5 + 5 + 5 gold=5 5 5 9 OK tok=625 
+[83/100] game24_0897 pred=(13 - 6) \times 3 + 3 gold=3 3 6 13 OK tok=228 
+[84/100] game24_0890 pred=8 \times (7 - (13 - 9)) gold=7 8 9 13 OK tok=1827 
+[85/100] game24_0877 pred=(11 - 5) \times (4 + 2) gold=2 4 5 11 X tok=6212 TRUNC 
+[86/100] game24_0895 pred=6 \times 5 - (11 - 5) gold=5 5 6 11 OK tok=1029 
+[87/100] game24_0866 pred=13 \times 1 + 5 + 6 gold=1 5 6 13 OK tok=4999 
+[88/100] game24_0896 pred=(9 \times 8) \div (9 - 6) gold=6 8 9 9 OK tok=1579 
+[89/100] game24_0879 pred=5 \times 2 + 2 \times 2 gold=2 2 2 5 X tok=6205 TRUNC 
+[90/100] game24_0889 pred=(12 \times (11 - 9)) \times (4 \div 4) gold=4 9 11 12 X tok=3192 
+[91/100] game24_0875 pred=(12 - 6) \times (9 - 5) gold=5 6 9 12 OK tok=5093 
+[92/100] game24_0873 pred=(13 - 9) \times (3 \times 2) gold=2 3 9 13 OK tok=5000 
+[93/100] game24_0882 pred=4 \times (3 + (11 - 8)) gold=3 4 8 11 OK tok=4347 
+[94/100] game24_0883 pred=(13 - (6 + 4)) \times (4 + 4) gold=4 4 6 13 X tok=4629 
+[95/100] game24_0893 pred=12 \times (10 - (12 / 6)) gold=6 10 12 12 X tok=6216 TRUNC 
+[96/100] game24_0885 pred=(11 + 11) + (12 / 6) gold=6 11 11 12 OK tok=5328 
+[97/100] game24_0888 pred=(12 \div (12 - (4 + 2))) \times 12 gold=2 4 12 12 X tok=4653 
+[98/100] game24_0891 pred=(12 + 6) \times 2 - 12 gold=2 6 12 12 OK tok=4644 
+[99/100] game24_0898 pred=((11 - 9) + (8 - 6)) \times 6 gold=6 8 9 11 X tok=6163 
+[100/100] game24_0899 pred=(11 + 1) \times (3 - 1) gold=1 3 3 11 X tok=4831 
+
+accuracy 70/100 = 0.700 [0.604, 0.781] | truncated 18 | errors 0 | mean completion tokens 2905 | wall 403.1s
+results: /workspace/CS269/results/runs/20261126-145747_b3_jev_question_memory_game24_dev

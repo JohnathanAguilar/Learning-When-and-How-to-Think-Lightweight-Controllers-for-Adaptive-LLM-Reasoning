@@ -1,0 +1,44 @@
+{
+ "methods": {
+  "B0b": {
+   "math": "results/runs/20261109-022254_b0b_prompted_cot_math",
+   "gpqa_dev": "results/runs/20261109-023452_b0b_prompted_cot_gpqa_dev",
+   "game24_dev": "results/runs/20261109-024620_b0b_prompted_cot_game24_dev"
+  },
+  "B1": {
+   "math": "results/runs/20261109-022529_b1_fixed_parallel_math",
+   "gpqa_dev": "results/runs/20261109-023724_b1_fixed_parallel_gpqa_dev",
+   "game24_dev": "results/runs/20261109-024920_b1_fixed_parallel_game24_dev"
+  },
+  "B2 v1": {
+   "math": "results/runs/20261109-023115_b2_jev_adaptive_math",
+   "math_dev2": "results/runs/20261109-021906_b2_prefreeze_a1_math_dev2",
+   "gpqa_dev": "results/runs/20261109-024302_b2_jev_adaptive_gpqa_dev",
+   "game24_dev": "results/runs/20261109-031508_b2_jev_adaptive_game24_dev"
+  },
+  "B2 v2": {
+   "math": "results/runs/20261122-054258_b2_jev_backtrack_one_math",
+   "math_dev2": "results/runs/20261122-054652_b2_jev_backtrack_one_math_dev2",
+   "gpqa_dev": "results/runs/20261122-054932_b2_jev_backtrack_one_gpqa_dev",
+   "game24_dev": "results/runs/20261122-055315_b2_jev_backtrack_one_game24_dev"
+  },
+  "B3 (question)": {
+   "math": "results/runs/20261126-134111_b3_jev_question_memory_math",
+   "math_dev2": "results/runs/20261126-135114_b3_jev_question_memory_math_dev2",
+   "gpqa_dev": "results/runs/20261126-135734_b3_jev_question_memory_gpqa_dev",
+   "game24_dev": "results/runs/20261126-145747_b3_jev_question_memory_game24_dev"
+  },
+  "M (state)": {
+   "math": "results/runs/20261126-134111_m_jev_state_memory_math",
+   "math_dev2": "results/runs/20261126-135113_m_jev_state_memory_math_dev2",
+   "gpqa_dev": "results/runs/20261126-135734_m_jev_state_memory_gpqa_dev",
+   "game24_dev": "results/runs/20261126-145053_m_jev_state_memory_game24_dev"
+  },
+  "Random mem": {
+   "math": "results/runs/20261126-134111_abl_random_memory_math",
+   "math_dev2": "results/runs/20261126-135114_abl_random_memory_math_dev2",
+   "gpqa_dev": "results/runs/20261126-135734_abl_random_memory_gpqa_dev",
+   "game24_dev": "results/runs/20261126-150441_abl_random_memory_game24_dev"
+  }
+ }
+}

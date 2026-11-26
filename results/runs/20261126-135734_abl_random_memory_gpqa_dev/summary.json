@@ -1,0 +1,84 @@
+{
+  "n": 100,
+  "n_correct": 47,
+  "accuracy": 0.47,
+  "accuracy_wilson95": [
+    0.3751,
+    0.5671
+  ],
+  "truncation_rate": 0.07,
+  "n_errors": 0,
+  "n_truncated": 7,
+  "n_no_answer": 0,
+  "n_reasoning_fallback": 0,
+  "prompt_tokens_total": 8042083,
+  "completion_tokens_total": 172940,
+  "completion_tokens_mean": 1729.4,
+  "completion_tokens_median": 1167.5,
+  "completion_tokens_max": 6192,
+  "latency_s_mean": 110.05746,
+  "latency_s_median": 61.1845,
+  "grade_methods": {
+    "choice": 100
+  },
+  "n_calls_total": 5752,
+  "n_calls_mean": 57.52,
+  "n_steps_median": 7.0,
+  "n_steps_max": 31,
+  "cached_prompt_tokens_total": 7315456,
+  "uncached_prompt_tokens_total": 726627,
+  "step_end_counts": {
+    "boundary": 766,
+    "soft_answer": 62,
+    "eos": 31,
+    "budget": 7,
+    "answer": 24,
+    "forced": 6
+  },
+  "selector_cases": {
+    "single": 67,
+    "judged": 5,
+    "fallback": 6,
+    "agree": 22
+  },
+  "n_paths_counts": {
+    "1": 67,
+    "2": 33
+  },
+  "policy_action_counts": {
+    "CONTINUE": 548,
+    "ANSWER": 76,
+    "BACKTRACK": 64,
+    "BRANCH": 33
+  },
+  "answer_actions_n": 33,
+  "answer_forced_n": 11,
+  "answer_closed_rate": 1.0,
+  "jev_calls_total": 721,
+  "jev_calls_mean": 7.21,
+  "jev_cost_usd_total": 0.047579,
+  "jev_input_tokens_total": 1132834,
+  "jev_latency_share": 0.0076,
+  "jev_fallbacks_total": 0,
+  "jev_fallback_rate": 0.0,
+  "controller_choice_counts": {
+    "CONTINUE": 548,
+    "ANSWER": 76,
+    "BACKTRACK": 64,
+    "BRANCH": 33
+  },
+  "branch_rate": 0.33,
+  "method": "abl_random_memory",
+  "model": "Qwen/Qwen3-8B-AWQ",
+  "enable_thinking": false,
+  "policy": "jev",
+  "dataset": "gpqa_dev",
+  "split": "train",
+  "manifest": "data/splits/gpqa_dev.json",
+  "max_tokens": 4096,
+  "seed": 0,
+  "wall_clock_s": 906.28,
+  "concurrency": 16,
+  "gpu_hourly_usd": 0.0,
+  "gpu_cost_usd_est": 0.0
+}

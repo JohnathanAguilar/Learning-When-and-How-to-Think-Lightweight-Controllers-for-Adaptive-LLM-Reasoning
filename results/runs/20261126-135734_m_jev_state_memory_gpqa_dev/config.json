@@ -1,0 +1,281 @@
+{
+  "base": {
+    "dataset": "gsm8k",
+    "datasets": {
+      "gsm8k": {
+        "kind": "gsm8k",
+        "name": "openai/gsm8k",
+        "config": "main",
+        "split": "train",
+        "ids": "data/splits/gsm8k_dev.json"
+      },
+      "math": {
+        "kind": "math_train",
+        "split": "train",
+        "ids": "data/splits/math_dev.json"
+      },
+      "math_dev2": {
+        "kind": "math_train",
+        "split": "train",
+        "ids": "data/splits/math_dev2.json"
+      },
+      "gpqa_dev": {
+        "kind": "gpqa_dev",
+        "split": "train",
+        "ids": "data/splits/gpqa_dev.json"
+      },
+      "game24_dev": {
+        "kind": "game24",
+        "split": "train",
+        "ids": "data/splits/game24_dev.json"
+      },
+      "math_memory": {
+        "kind": "math_train",
+        "split": "train",
+        "ids": "data/splits/math_memory.json"
+      },
+      "gpqa_memory": {
+        "kind": "gpqa_memory",
+        "split": "train",
+        "ids": "data/splits/gpqa_memory.json"
+      },
+      "game24_memory": {
+        "kind": "game24",
+        "split": "train",
+        "ids": "data/splits/game24_memory.json"
+      },
+      "math500": {
+        "kind": "math500",
+        "split": "test",
+        "ids": "data/splits/math500_seen.json"
+      },
+      "aime2024": {
+        "kind": "aime2024",
+        "split": "test",
+        "ids": "data/splits/aime2024_seen.json"
+      },
+      "game24": {
+        "kind": "game24",
+        "split": "test",
+        "ids": "data/splits/game24_test.json"
+      },
+      "gpqa": {
+        "kind": "gpqa_diamond",
+        "split": "test",
+        "ids": "data/splits/gpqa_diamond_seen.json"
+      }
+    },
+    "cache_dir": "data/raw",
+    "limit": null,
+    "sample": "first",
+    "seed": 0,
+    "results_dir": "results/runs",
+    "gpu_hourly_usd": 0.0
+  },
+  "executor": {
+    "model": "Qwen/Qwen3-8B-AWQ",
+    "base_url": "http://127.0.0.1:8000/v1",
+    "api_key": "EMPTY",
+    "enable_thinking": false,
+    "sampling": {
+      "temperature": 0.7,
+      "top_p": 0.8,
+      "top_k": 20
+    },
+    "max_tokens": 4096,
+    "concurrency": 16,
+    "request_timeout_s": 1800,
+    "server": {
+      "host": "127.0.0.1",
+      "port": 8000,
+      "max_model_len": 12288,
+      "gpu_memory_utilization": 0.9,
+      "reasoning_parser": "qwen3"
+    }
+  },
+  "method": {
+    "prompt_file": "prompts/baselines/standard_cot.txt",
+    "stepwise": {
+      "step_tokens": 120,
+      "paragraph_max_tokens": 512,
+      "stop": [
+        "\n\n"
+      ]
+    },
+    "actions": {
+      "aux_temperature": 0.0,
+      "answer_mode": "soft",
+      "answer_soft_max_tokens": 256,
+      "answer_max_tokens": 48,
+      "selector_max_tokens": 512,
+      "branch_mode": "resample",
+      "verify_mode": "v0",
+      "backtrack_mode": "one_checkpoint",
+      "backtrack_regen": "resample",
+      "jev_config": "configs/jev.yaml"
+    },
+    "budget": {
+      "enabled_actions": [
+        "CONTINUE",
+        "BRANCH",
+        "BACKTRACK",
+        "ANSWER"
+      ],
+      "max_backtracks_per_path": 1,
+      "answer_min_steps": 0,
+      "max_steps_per_path": 64,
+      "max_decisions_per_path": 8,
+      "max_paths": 2,
+      "fork_budget": 1,
+      "answer_reserve_tokens": 64,
+      "max_completion_tokens": 6144,
+      "max_path_tokens": 4096
+    },
+    "name": "m_jev_state_memory",
+    "method": "stepwise",
+    "policy": "jev",
+    "use_frozen_actions": true,
+    "description": "M (proposed): B2 plus state retrieval. Before each Jev call, the k = 3 training decision states most similar to the current one (0.5 question + 0.5 recent-trace tail / previous actions / budget bucket; same domain, one per problem) are shown with the action taken there, its outcome and any paired trials, <= 500 chars each. Everything else is identical to B2 / B3.",
+    "controller": {
+      "jev_config": "configs/jev.yaml",
+      "recent_chars": 1500,
+      "memory": "state",
+      "retrieval_config": "configs/retrieval.yaml",
+      "max_concurrency": 8,
+      "domain": "gpqa"
+    },
+    "frozen_actions": {
+      "path": "configs/actions_frozen.yaml",
+      "version": "2026-11-26-v2"
+    }
+  },
+  "dataset_key": "gpqa_dev",
+  "dataset_resolved": {
+    "kind": "gpqa_dev",
+    "split": "train",
+    "ids": "data/splits/gpqa_dev.json"
+  },
+  "manifest": {
+    "name": "gpqa_dev",
+    "dataset": "Idavidrein/gpqa (gpqa_main minus diamond)",
+    "split": "train",
+    "seed": 20261108,
+    "n": 100,
+    "note": "Dev set for pre-freeze choices; disjoint from the test manifest.",
+    "created": "2026-11-08"
+  },
+  "problem_ids": [
+    "gpqa_main_000",
+    "gpqa_main_003",
+    "gpqa_main_004",
+    "gpqa_main_006",
+    "gpqa_main_021",
+    "gpqa_main_025",
+    "gpqa_main_037",
+    "gpqa_main_039",
+    "gpqa_main_041",
+    "gpqa_main_042",
+    "gpqa_main_047",
+    "gpqa_main_049",
+    "gpqa_main_052",
+    "gpqa_main_055",
+    "gpqa_main_068",
+    "gpqa_main_079",
+    "gpqa_main_080",
+    "gpqa_main_091",
+    "gpqa_main_098",
+    "gpqa_main_101",
+    "gpqa_main_107",
+    "gpqa_main_122",
+    "gpqa_main_123",
+    "gpqa_main_124",
+    "gpqa_main_125",
+    "gpqa_main_128",
+    "gpqa_main_137",
+    "gpqa_main_149",
+    "gpqa_main_152",
+    "gpqa_main_160",
+    "gpqa_main_165",
+    "gpqa_main_167",
+    "gpqa_main_175",
+    "gpqa_main_180",
+    "gpqa_main_185",
+    "gpqa_main_189",
+    "gpqa_main_190",
+    "gpqa_main_192",
+    "gpqa_main_194",
+    "gpqa_main_195",
+    "gpqa_main_204",
+    "gpqa_main_206",
+    "gpqa_main_217",
+    "gpqa_main_221",
+    "gpqa_main_228",
+    "gpqa_main_237",
+    "gpqa_main_240",
+    "gpqa_main_243",
+    "gpqa_main_256",
+    "gpqa_main_258",
+    "gpqa_main_260",
+    "gpqa_main_268",
+    "gpqa_main_269",
+    "gpqa_main_271",
+    "gpqa_main_273",
+    "gpqa_main_274",
+    "gpqa_main_283",
+    "gpqa_main_303",
+    "gpqa_main_307",
+    "gpqa_main_310",
+    "gpqa_main_315",
+    "gpqa_main_318",
+    "gpqa_main_322",
+    "gpqa_main_324",
+    "gpqa_main_327",
+    "gpqa_main_328",
+    "gpqa_main_331",
+    "gpqa_main_334",
+    "gpqa_main_345",
+    "gpqa_main_356",
+    "gpqa_main_359",
+    "gpqa_main_361",
+    "gpqa_main_367",
+    "gpqa_main_368",
+    "gpqa_main_370",
+    "gpqa_main_372",
+    "gpqa_main_375",
+    "gpqa_main_378",
+    "gpqa_main_381",
+    "gpqa_main_382",
+    "gpqa_main_386",
+    "gpqa_main_401",
+    "gpqa_main_404",
+    "gpqa_main_405",
+    "gpqa_main_409",
+    "gpqa_main_413",
+    "gpqa_main_414",
+    "gpqa_main_424",
+    "gpqa_main_427",
+    "gpqa_main_429",
+    "gpqa_main_430",
+    "gpqa_main_433",
+    "gpqa_main_434",
+    "gpqa_main_436",
+    "gpqa_main_437",
+    "gpqa_main_439",
+    "gpqa_main_440",
+    "gpqa_main_442",
+    "gpqa_main_443",
+    "gpqa_main_446"
+  ],
+  "grader": "choice_letter",
+  "argv": [
+    "scripts/run_baseline.py",
+    "--method",
+    "configs/methods/m_jev_state_memory.yaml",
+    "--dataset",
+    "gpqa_dev"
+  ],
+  "python": "3.12.15",
+  "server_models": [
+    "Qwen/Qwen3-8B-AWQ"
+  ]
+}

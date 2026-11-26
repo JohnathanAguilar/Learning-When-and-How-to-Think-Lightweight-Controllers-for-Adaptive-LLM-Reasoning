@@ -1,0 +1,110 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Using the latest cached version of the dataset since Idavidrein/gpqa couldn't be found on the Hugging Face Hub
+Found the latest cached dataset configuration 'gpqa_main' at /workspace/CS269/data/raw/Idavidrein___gpqa/gpqa_main/0.0.0/83022cefff930aea54f654c0b282e74b9eeda5c6 (last modified on Sun Nov  8 23:11:33 2026).
+Using the latest cached version of the dataset since Idavidrein/gpqa couldn't be found on the Hugging Face Hub
+Found the latest cached dataset configuration 'gpqa_diamond' at /workspace/CS269/data/raw/Idavidrein___gpqa/gpqa_diamond/0.0.0/83022cefff930aea54f654c0b282e74b9eeda5c6 (last modified on Sun Nov  8 19:52:21 2026).
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 4096.58it/s]
+Running b3_jev_question_memory on 100 gpqa_dev/train questions -> /workspace/CS269/results/runs/20261126-135734_b3_jev_question_memory_gpqa_dev
+[1/100] gpqa_main_025 pred=D gold=C X tok=387 
+[2/100] gpqa_main_055 pred=A gold=D X tok=440 
+[3/100] gpqa_main_042 pred=D gold=D OK tok=371 
+[4/100] gpqa_main_079 pred=A gold=A OK tok=397 
+[5/100] gpqa_main_000 pred=A gold=B X tok=613 
+[6/100] gpqa_main_047 pred=A gold=C X tok=683 
+[7/100] gpqa_main_041 pred=C gold=B X tok=770 
+[8/100] gpqa_main_052 pred=C gold=C OK tok=933 
+[9/100] gpqa_main_080 pred=A gold=A OK tok=755 
+[10/100] gpqa_main_049 pred=D gold=D OK tok=1192 
+[11/100] gpqa_main_039 pred=C gold=A X tok=1186 
+[12/100] gpqa_main_091 pred=B gold=D X tok=889 
+[13/100] gpqa_main_037 pred=A gold=D X tok=2030 
+[14/100] gpqa_main_128 pred=A gold=A OK tok=414 
+[15/100] gpqa_main_098 pred=D gold=B X tok=2033 
+[16/100] gpqa_main_123 pred=C gold=D X tok=1067 
+[17/100] gpqa_main_167 pred=C gold=C OK tok=338 
+[18/100] gpqa_main_125 pred=B gold=C X tok=1108 
+[19/100] gpqa_main_122 pred=B gold=A X tok=1691 
+[20/100] gpqa_main_003 pred=D gold=B X tok=2457 
+[21/100] gpqa_main_149 pred=A gold=D X tok=1301 
+[22/100] gpqa_main_160 pred=D gold=D OK tok=1025 
+[23/100] gpqa_main_101 pred=B gold=A X tok=2998 
+[24/100] gpqa_main_137 pred=C gold=D X tok=1442 
+[25/100] gpqa_main_175 pred=B gold=C X tok=545 
+[26/100] gpqa_main_004 pred=D gold=B X tok=4284 
+[27/100] gpqa_main_068 pred=C gold=B X tok=4379 
+[28/100] gpqa_main_180 pred=A gold=C X tok=541 
+[29/100] gpqa_main_165 pred=B gold=D X tok=1354 
+[30/100] gpqa_main_185 pred=A gold=D X tok=586 
+[31/100] gpqa_main_194 pred=D gold=D OK tok=524 
+[32/100] gpqa_main_124 pred=A gold=B X tok=2797 
+[33/100] gpqa_main_021 pred=A gold=A OK tok=5464 
+[34/100] gpqa_main_204 pred=A gold=C X tok=808 
+[35/100] gpqa_main_243 pred=B gold=B OK tok=394 
+[36/100] gpqa_main_006 pred=B gold=D X tok=6152 TRUNC 
+[37/100] gpqa_main_228 pred=D gold=B X tok=1052 
+[38/100] gpqa_main_192 pred=D gold=B X tok=1821 
+[39/100] gpqa_main_190 pred=B gold=D X tok=1983 
+[40/100] gpqa_main_221 pred=C gold=B X tok=1195 
+[41/100] gpqa_main_206 pred=C gold=D X tok=1308 
+[42/100] gpqa_main_217 pred=C gold=C OK tok=2248 
+[43/100] gpqa_main_271 pred=C gold=A X tok=411 
+[44/100] gpqa_main_268 pred=C gold=C OK tok=710 
+[45/100] gpqa_main_273 pred=B gold=B OK tok=635 
+[46/100] gpqa_main_269 pred=D gold=D OK tok=691 
+[47/100] gpqa_main_240 pred=C gold=D X tok=2428 
+[48/100] gpqa_main_107 pred=B gold=A X tok=6147 
+[49/100] gpqa_main_310 pred=D gold=D OK tok=552 
+[50/100] gpqa_main_274 pred=D gold=A X tok=1279 
+[51/100] gpqa_main_260 pred=D gold=C X tok=2029 
+[52/100] gpqa_main_283 pred=D gold=D OK tok=1215 
+[53/100] gpqa_main_237 pred=B gold=C X tok=3890 
+[54/100] gpqa_main_318 pred=D gold=D OK tok=848 
+[55/100] gpqa_main_328 pred=A gold=A OK tok=342 
+[56/100] gpqa_main_152 pred=D gold=B X tok=4099 TRUNC 
+[57/100] gpqa_main_334 pred=A gold=A OK tok=305 
+[58/100] gpqa_main_327 pred=D gold=D OK tok=776 
+[59/100] gpqa_main_331 pred=C gold=C OK tok=565 
+[60/100] gpqa_main_322 pred=D gold=C X tok=1509 
+[61/100] gpqa_main_315 pred=A gold=A OK tok=1511 
+[62/100] gpqa_main_361 pred=A gold=A OK tok=398 
+[63/100] gpqa_main_368 pred=A gold=B X tok=316 
+[64/100] gpqa_main_345 pred=D gold=C X tok=1292 
+[65/100] gpqa_main_303 pred=A gold=D X tok=2006 
+[66/100] gpqa_main_356 pred=A gold=D X tok=877 
+[67/100] gpqa_main_307 pred=A gold=A OK tok=1951 
+[68/100] gpqa_main_381 pred=C gold=B X tok=385 
+[69/100] gpqa_main_189 pred=D gold=A X tok=4099 TRUNC 
+[70/100] gpqa_main_367 pred=C gold=D X tok=898 
+[71/100] gpqa_main_386 pred=A gold=A OK tok=294 
+[72/100] gpqa_main_370 pred=D gold=D OK tok=899 
+[73/100] gpqa_main_375 pred=B gold=B OK tok=700 
+[74/100] gpqa_main_258 pred=C gold=D X tok=4909 
+[75/100] gpqa_main_195 pred=B gold=C X tok=4099 TRUNC 
+[76/100] gpqa_main_378 pred=D gold=D OK tok=809 
+[77/100] gpqa_main_405 pred=D gold=D OK tok=488 
+[78/100] gpqa_main_414 pred=B gold=B OK tok=370 
+[79/100] gpqa_main_256 pred=D gold=A X tok=5293 
+[80/100] gpqa_main_430 pred=A gold=B X tok=397 
+[81/100] gpqa_main_409 pred=A gold=C X tok=957 
+[82/100] gpqa_main_437 pred=A gold=C X tok=330 
+[83/100] gpqa_main_404 pred=B gold=D X tok=1406 
+[84/100] gpqa_main_429 pred=D gold=D OK tok=812 
+[85/100] gpqa_main_434 pred=C gold=C OK tok=811 
+[86/100] gpqa_main_424 pred=B gold=B OK tok=1121 
+[87/100] gpqa_main_401 pred=C gold=C OK tok=1576 
+[88/100] gpqa_main_372 pred=D gold=D OK tok=3215 
+[89/100] gpqa_main_443 pred=A gold=C X tok=1915 
+[90/100] gpqa_main_440 pred=C gold=D X tok=1577 
+[91/100] gpqa_main_324 pred=C gold=A X tok=4099 TRUNC 
+[92/100] gpqa_main_439 pred=A gold=A OK tok=1808 
+[93/100] gpqa_main_427 pred=B gold=A X tok=3065 
+[94/100] gpqa_main_359 pred=C gold=D X tok=4099 TRUNC 
+[95/100] gpqa_main_382 pred=D gold=D OK tok=6208 TRUNC 
+[96/100] gpqa_main_413 pred=C gold=C OK tok=6153 TRUNC 
+[97/100] gpqa_main_433 pred=D gold=A X tok=5907 
+[98/100] gpqa_main_446 pred=B gold=B OK tok=2796 
+[99/100] gpqa_main_436 pred=C gold=A X tok=6147 TRUNC 
+[100/100] gpqa_main_442 pred=D gold=A X tok=6043 
+
+accuracy 40/100 = 0.400 [0.309, 0.498] | truncated 9 | errors 0 | mean completion tokens 1844 | wall 909.9s
+results: /workspace/CS269/results/runs/20261126-135734_b3_jev_question_memory_gpqa_dev

@@ -511,3 +511,29 @@ except for `controller.memory` (same frozen v2 actions, budget, Jev, executor).
 Smoke runs (3 + 3 + 3 + 2 dev problems; scratch, deleted): 0 errors and 0 Jev fallbacks. Memories reach Jev at
 ~1,500 chars per decision, which raises Jev input from ~1,060 tokens per call (B2, Game24 dev) to ~1,500 (≈ $0.00002
 per call). Retrieval ≈ 0.1 s per call on CPU for B3/M, ≈ 5 ms for random.
+
+### B3 / M / random memory — dev results (2026-11-26)
+
+Same dev sets and seeds as the v2 adoption (`math`, `math_dev2`, `gpqa_dev`, `game24_dev`), frozen v2 actions,
+k = 3, ≤ 500 chars per memory, 0 errors. Table: `results/logs/memory_dev/compare.md` (spec `compare_spec.json`,
+`scripts/compare_runs.py`). MATH/GPQA ran the three methods concurrently; Game24 concurrently thrashed the vLLM
+KV cache (~65 tok/s), so it was aborted (partial runs deleted, logs in `results/logs/memory_dev/aborted/`)
+and re-run one method at a time. Contention changes speed only, not budgets or controller inputs.
+
+| Method | MATH pooled (300) | GPQA-dev | Game24-dev | 3-domain mean | mean tok | Jev in-tok/call |
+|---|---|---|---|---|---|---|
+| B2 v2 (no memory) | **83.7%** | **50.0%** | **76.0%** | **69.9%** | 1,475 | 1,030 |
+| B3 question memory | 82.7% | 40.0% | 70.0% | 64.2% (−5.7) | 1,524 | 1,369 |
+| M state memory | 80.3% | 43.0% | 62.0% | 61.8% (−8.1) | 1,472 | 1,587 |
+| Random memory | 81.0% | 47.0% | 71.0% | 66.3% (−3.6) | 1,486 | 1,569 |
+
+Paired vs B2 v2 (fixed / broken, all 500): M +12/−43 (p < 0.001), B3 +15/−34 (p = 0.01), random +16/−32
+(p = 0.03). M vs B3 +19/−31 (p = 0.12); M vs random +19/−34 (p = 0.05).
+
+**H1/H2 not supported on dev: every memory condition is worse than no memory, and state memory is the worst.**
+Memories shift Jev away from CONTINUE (Game24: 72% → 67% under M) toward BACKTRACK/ANSWER (8.2% → 11.8%,
+10.7% → 12.4%). The M memories shown are mostly CONTINUE records with bad outcomes: 74–78% of them are CONTINUE
+records, and 44% (Game24) / 61% (GPQA) of them end with a wrong final answer. A plausible reading is that Jev treats
+"similar state → CONTINUE → wrong" as a reason to stop or redo work. Caveats: one run per condition. Same-seed
+reruns are not exactly reproducible (B2 v1 MATH-dev was 78% and 82% on two runs), and B2 v2 is from 11-22, not
+rerun today. A fresh B2 v2 rerun would size the run-to-run noise before any redesign.

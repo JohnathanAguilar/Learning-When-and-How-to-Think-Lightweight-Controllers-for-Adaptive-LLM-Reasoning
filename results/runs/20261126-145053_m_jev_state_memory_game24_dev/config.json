@@ -1,0 +1,281 @@
+{
+  "base": {
+    "dataset": "gsm8k",
+    "datasets": {
+      "gsm8k": {
+        "kind": "gsm8k",
+        "name": "openai/gsm8k",
+        "config": "main",
+        "split": "train",
+        "ids": "data/splits/gsm8k_dev.json"
+      },
+      "math": {
+        "kind": "math_train",
+        "split": "train",
+        "ids": "data/splits/math_dev.json"
+      },
+      "math_dev2": {
+        "kind": "math_train",
+        "split": "train",
+        "ids": "data/splits/math_dev2.json"
+      },
+      "gpqa_dev": {
+        "kind": "gpqa_dev",
+        "split": "train",
+        "ids": "data/splits/gpqa_dev.json"
+      },
+      "game24_dev": {
+        "kind": "game24",
+        "split": "train",
+        "ids": "data/splits/game24_dev.json"
+      },
+      "math_memory": {
+        "kind": "math_train",
+        "split": "train",
+        "ids": "data/splits/math_memory.json"
+      },
+      "gpqa_memory": {
+        "kind": "gpqa_memory",
+        "split": "train",
+        "ids": "data/splits/gpqa_memory.json"
+      },
+      "game24_memory": {
+        "kind": "game24",
+        "split": "train",
+        "ids": "data/splits/game24_memory.json"
+      },
+      "math500": {
+        "kind": "math500",
+        "split": "test",
+        "ids": "data/splits/math500_seen.json"
+      },
+      "aime2024": {
+        "kind": "aime2024",
+        "split": "test",
+        "ids": "data/splits/aime2024_seen.json"
+      },
+      "game24": {
+        "kind": "game24",
+        "split": "test",
+        "ids": "data/splits/game24_test.json"
+      },
+      "gpqa": {
+        "kind": "gpqa_diamond",
+        "split": "test",
+        "ids": "data/splits/gpqa_diamond_seen.json"
+      }
+    },
+    "cache_dir": "data/raw",
+    "limit": null,
+    "sample": "first",
+    "seed": 0,
+    "results_dir": "results/runs",
+    "gpu_hourly_usd": 0.0
+  },
+  "executor": {
+    "model": "Qwen/Qwen3-8B-AWQ",
+    "base_url": "http://127.0.0.1:8000/v1",
+    "api_key": "EMPTY",
+    "enable_thinking": false,
+    "sampling": {
+      "temperature": 0.7,
+      "top_p": 0.8,
+      "top_k": 20
+    },
+    "max_tokens": 4096,
+    "concurrency": 16,
+    "request_timeout_s": 1800,
+    "server": {
+      "host": "127.0.0.1",
+      "port": 8000,
+      "max_model_len": 12288,
+      "gpu_memory_utilization": 0.9,
+      "reasoning_parser": "qwen3"
+    }
+  },
+  "method": {
+    "prompt_file": "prompts/baselines/standard_cot.txt",
+    "stepwise": {
+      "step_tokens": 120,
+      "paragraph_max_tokens": 512,
+      "stop": [
+        "\n\n"
+      ]
+    },
+    "actions": {
+      "aux_temperature": 0.0,
+      "answer_mode": "soft",
+      "answer_soft_max_tokens": 256,
+      "answer_max_tokens": 48,
+      "selector_max_tokens": 512,
+      "branch_mode": "resample",
+      "verify_mode": "v0",
+      "backtrack_mode": "one_checkpoint",
+      "backtrack_regen": "resample",
+      "jev_config": "configs/jev.yaml"
+    },
+    "budget": {
+      "enabled_actions": [
+        "CONTINUE",
+        "BRANCH",
+        "BACKTRACK",
+        "ANSWER"
+      ],
+      "max_backtracks_per_path": 1,
+      "answer_min_steps": 0,
+      "max_steps_per_path": 64,
+      "max_decisions_per_path": 8,
+      "max_paths": 2,
+      "fork_budget": 1,
+      "answer_reserve_tokens": 64,
+      "max_completion_tokens": 6144,
+      "max_path_tokens": 4096
+    },
+    "name": "m_jev_state_memory",
+    "method": "stepwise",
+    "policy": "jev",
+    "use_frozen_actions": true,
+    "description": "M (proposed): B2 plus state retrieval. Before each Jev call, the k = 3 training decision states most similar to the current one (0.5 question + 0.5 recent-trace tail / previous actions / budget bucket; same domain, one per problem) are shown with the action taken there, its outcome and any paired trials, <= 500 chars each. Everything else is identical to B2 / B3.",
+    "controller": {
+      "jev_config": "configs/jev.yaml",
+      "recent_chars": 1500,
+      "memory": "state",
+      "retrieval_config": "configs/retrieval.yaml",
+      "max_concurrency": 8,
+      "domain": "game24"
+    },
+    "frozen_actions": {
+      "path": "configs/actions_frozen.yaml",
+      "version": "2026-11-26-v2"
+    }
+  },
+  "dataset_key": "game24_dev",
+  "dataset_resolved": {
+    "kind": "game24",
+    "split": "train",
+    "ids": "data/splits/game24_dev.json"
+  },
+  "manifest": {
+    "name": "game24_dev",
+    "dataset": "tree-of-thought-llm 24.csv",
+    "split": "train",
+    "seed": 20261108,
+    "n": 100,
+    "note": "Dev set for pre-freeze choices; disjoint from the test manifest.",
+    "created": "2026-11-08"
+  },
+  "problem_ids": [
+    "game24_0800",
+    "game24_0801",
+    "game24_0802",
+    "game24_0803",
+    "game24_0804",
+    "game24_0805",
+    "game24_0806",
+    "game24_0807",
+    "game24_0808",
+    "game24_0809",
+    "game24_0810",
+    "game24_0811",
+    "game24_0812",
+    "game24_0813",
+    "game24_0814",
+    "game24_0815",
+    "game24_0816",
+    "game24_0817",
+    "game24_0818",
+    "game24_0819",
+    "game24_0820",
+    "game24_0821",
+    "game24_0822",
+    "game24_0823",
+    "game24_0824",
+    "game24_0825",
+    "game24_0826",
+    "game24_0827",
+    "game24_0828",
+    "game24_0829",
+    "game24_0830",
+    "game24_0831",
+    "game24_0832",
+    "game24_0833",
+    "game24_0834",
+    "game24_0835",
+    "game24_0836",
+    "game24_0837",
+    "game24_0838",
+    "game24_0839",
+    "game24_0840",
+    "game24_0841",
+    "game24_0842",
+    "game24_0843",
+    "game24_0844",
+    "game24_0845",
+    "game24_0846",
+    "game24_0847",
+    "game24_0848",
+    "game24_0849",
+    "game24_0850",
+    "game24_0851",
+    "game24_0852",
+    "game24_0853",
+    "game24_0854",
+    "game24_0855",
+    "game24_0856",
+    "game24_0857",
+    "game24_0858",
+    "game24_0859",
+    "game24_0860",
+    "game24_0861",
+    "game24_0862",
+    "game24_0863",
+    "game24_0864",
+    "game24_0865",
+    "game24_0866",
+    "game24_0867",
+    "game24_0868",
+    "game24_0869",
+    "game24_0870",
+    "game24_0871",
+    "game24_0872",
+    "game24_0873",
+    "game24_0874",
+    "game24_0875",
+    "game24_0876",
+    "game24_0877",
+    "game24_0878",
+    "game24_0879",
+    "game24_0880",
+    "game24_0881",
+    "game24_0882",
+    "game24_0883",
+    "game24_0884",
+    "game24_0885",
+    "game24_0886",
+    "game24_0887",
+    "game24_0888",
+    "game24_0889",
+    "game24_0890",
+    "game24_0891",
+    "game24_0892",
+    "game24_0893",
+    "game24_0894",
+    "game24_0895",
+    "game24_0896",
+    "game24_0897",
+    "game24_0898",
+    "game24_0899"
+  ],
+  "grader": "game24_check",
+  "argv": [
+    "scripts/run_baseline.py",
+    "--method",
+    "configs/methods/m_jev_state_memory.yaml",
+    "--dataset",
+    "game24_dev"
+  ],
+  "python": "3.12.15",
+  "server_models": [
+    "Qwen/Qwen3-8B-AWQ"
+  ]
+}

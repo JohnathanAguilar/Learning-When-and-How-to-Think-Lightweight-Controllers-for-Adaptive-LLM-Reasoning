@@ -1,0 +1,104 @@
+{
+  "n": 150,
+  "n_correct": 123,
+  "accuracy": 0.82,
+  "accuracy_wilson95": [
+    0.7508,
+    0.8732
+  ],
+  "truncation_rate": 0.03333333333333333,
+  "n_errors": 0,
+  "n_truncated": 5,
+  "n_no_answer": 0,
+  "n_reasoning_fallback": 0,
+  "prompt_tokens_total": 5021771,
+  "completion_tokens_total": 135101,
+  "completion_tokens_mean": 900.6733333333333,
+  "completion_tokens_median": 563.5,
+  "completion_tokens_max": 6196,
+  "latency_s_mean": 36.870353333333334,
+  "latency_s_median": 26.8505,
+  "grade_methods": {
+    "math_verify": 150
+  },
+  "n_calls_total": 5873,
+  "n_calls_mean": 39.153333333333336,
+  "n_steps_median": 5.0,
+  "n_steps_max": 31,
+  "cached_prompt_tokens_total": 4954608,
+  "uncached_prompt_tokens_total": 67163,
+  "step_end_counts": {
+    "boundary": 801,
+    "eos": 72,
+    "soft_answer": 73,
+    "budget": 5,
+    "answer": 6
+  },
+  "selector_cases": {
+    "single": 142,
+    "agree": 5,
+    "judged": 3
+  },
+  "n_paths_counts": {
+    "1": 142,
+    "2": 8
+  },
+  "policy_action_counts": {
+    "CONTINUE": 568,
+    "ANSWER": 74,
+    "BACKTRACK": 16,
+    "BRANCH": 8
+  },
+  "answer_actions_n": 8,
+  "answer_forced_n": 7,
+  "answer_closed_rate": 1.0,
+  "jev_calls_total": 666,
+  "jev_calls_mean": 4.44,
+  "jev_cost_usd_total": 0.041743,
+  "jev_input_tokens_total": 993883,
+  "jev_latency_share": 0.0132,
+  "jev_fallbacks_total": 0,
+  "jev_fallback_rate": 0.0,
+  "controller_choice_counts": {
+    "CONTINUE": 568,
+    "ANSWER": 74,
+    "BACKTRACK": 16,
+    "BRANCH": 8
+  },
+  "branch_rate": 0.05333333333333334,
+  "accuracy_by_level": {
+    "1": {
+      "n": 11,
+      "acc": 0.909
+    },
+    "2": {
+      "n": 27,
+      "acc": 0.963
+    },
+    "3": {
+      "n": 31,
+      "acc": 0.871
+    },
+    "4": {
+      "n": 39,
+      "acc": 0.872
+    },
+    "5": {
+      "n": 42,
+      "acc": 0.619
+    }
+  },
+  "method": "abl_random_memory",
+  "model": "Qwen/Qwen3-8B-AWQ",
+  "enable_thinking": false,
+  "policy": "jev",
+  "dataset": "math_dev2",
+  "split": "train",
+  "manifest": "data/splits/math_dev2.json",
+  "max_tokens": 4096,
+  "seed": 0,
+  "wall_clock_s": 369.1,
+  "concurrency": 16,
+  "gpu_hourly_usd": 0.0,
+  "gpu_cost_usd_est": 0.0
+}
