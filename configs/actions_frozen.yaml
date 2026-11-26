@@ -1,8 +1,10 @@
-# Frozen action implementation (pre-freeze fixes, 2026-11-09). Every stepwise method sets
-# `use_frozen_actions: true`; load_config merges this file and REFUSES any method value that differs.
-# Selection evidence: notes/week_checkpoints.md ("Pre-freeze fixes"). Change only with a new version
-# and a disclosed reason — Week 2 memory traces are generated against exactly this.
-_version: "2026-11-09"
+# Frozen action implementation v2 (2026-11-26). Every stepwise method sets `use_frozen_actions: true`;
+# load_config merges this file and REFUSES any method value that differs.
+# v1 (2026-11-09; CONTINUE/BRANCH/ANSWER) is archived unchanged in configs/actions_frozen_v1.yaml.
+# v2 change, disclosed: BACKTRACK enabled with one_checkpoint rollback + resample regeneration. It met the
+# pre-registered dev adoption rule (3-domain mean +4.4 points, no domain drop, +0.8% tokens; see
+# notes/week_checkpoints.md "BACKTRACK — results"). Week 2 memory traces are generated against exactly this.
+_version: "2026-11-26-v2"
 prompt_file: prompts/baselines/standard_cot.txt
 stepwise:
   step_tokens: 120
@@ -16,8 +18,12 @@ actions:
   selector_max_tokens: 512
   branch_mode: resample
   verify_mode: v0               # recorded only: VERIFY is disabled (no checker met the selection rule)
+  backtrack_mode: one_checkpoint   # v2: roll back to just before the latest own reasoning step
+  backtrack_regen: resample        # v2: regenerate from the kept prefix with a new seed salt
+  jev_config: configs/jev.yaml
 budget:
-  enabled_actions: [CONTINUE, BRANCH, ANSWER]   # VERIFY disabled; BACKTRACK masked (Stage B)
+  enabled_actions: [CONTINUE, BRANCH, BACKTRACK, ANSWER]   # VERIFY disabled
+  max_backtracks_per_path: 1
   answer_min_steps: 0
   max_steps_per_path: 64
   max_decisions_per_path: 8

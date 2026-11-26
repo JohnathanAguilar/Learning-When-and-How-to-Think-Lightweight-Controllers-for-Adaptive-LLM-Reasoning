@@ -1,7 +1,7 @@
 name: b2_jev_adaptive
 method: stepwise
 policy: jev
-use_frozen_actions: true      # actions: CONTINUE / BRANCH / ANSWER (VERIFY disabled, BACKTRACK masked)
+use_frozen_actions: true      # actions_frozen v2: CONTINUE / BRANCH / BACKTRACK (one_checkpoint) / ANSWER
 description: >-
   B2: Jev (hosted, frozen, pinned jev-1.14.0) chooses the next action at each step boundary from the
   compact controller view, with NO retrieved memory.

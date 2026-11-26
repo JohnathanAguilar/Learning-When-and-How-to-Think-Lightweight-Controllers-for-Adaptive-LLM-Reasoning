@@ -413,3 +413,39 @@ Rule: one_checkpoint ✓ (+4.4 ≥ 1.5; no domain drop; tokens +0.8%) → **meet
 problems). Targeted mostly fell back (Jev flags nothing on most MATH/Game24 states); where Jev did locate
 (GPQA, 37 rollbacks) results were worse — consistent with the 30% GPQA clean false-flag rate in the probe.
 Pending owner decision: freeze one_checkpoint as actions_frozen v2 (requires re-generating Week 2 memory traces).
+
+## actions_frozen v2 (2026-11-26): BACKTRACK one_checkpoint adopted
+
+Owner decision on the pending item above. `configs/actions_frozen.yaml` is now `_version: 2026-11-26-v2`:
+CONTINUE / BRANCH / BACKTRACK / ANSWER, with `backtrack_mode: one_checkpoint`, `backtrack_regen: resample` and
+`max_backtracks_per_path: 1` (values copied from `prefreeze/b2_jev_backtrack_one.yaml`; VERIFY still disabled).
+Reason (disclosed): it met the pre-registered adoption rule on dev (3-domain mean +4.4, no domain drop, tokens
++0.8%). v1 is archived unchanged in `configs/actions_frozen_v1.yaml`. Frozen B2 (`b2_jev_adaptive`) is now identical
+to `b2_jev_backtrack_one`, so its dev references are the 2026-11-22 backtrack_one runs (MATH pooled 83.7%,
+gpqa_dev 50.0%, game24_dev 76.0%). B1 and the fixed-policy stepwise methods also load v2, but their policies
+never choose BACKTRACK. **Week 2 memory is generated under v2 only** (`build_memory.py` refuses other versions).
+
+## Week 2 — experience memory: pools and pipeline (2026-11-26)
+
+Pools (train only; `scripts/make_memory_splits.py`; leakage-checked against every dev and test manifest by id,
+normalized question text, GPQA stem and Game24 number multiset; `src/egpc/data/leakage.py`):
+- `math_memory` 600: MATH train minus math_dev/math_dev2, level × subject strata from MATH-500 × level weight
+  (L1–L5: 19 / 61 / 97 / 177 / 246).
+- `gpqa_memory` 248: (GPQA main minus Diamond) + (extended minus main), minus gpqa_dev.
+- `game24_memory` 300: 24.csv rows 600–799 + 1000–1099 (nearest in difficulty to test rows 900–999).
+
+Pipeline (all JSONL; memory files are write-once):
+1. Pass 1: frozen B2 v2 via `run_baseline.py --dataset <d>_memory` → `results/runs/*_memory/predictions.jsonl`.
+2. `build_memory.py transitions` → `data/memory/transitions_<d>.jsonl`: one `MemoryRecord`
+   (`src/egpc/memory/schema.py`) per Jev-called decision, with the prefix as it was at decision time (pre-backtrack
+   decisions get the original steps back from `discarded`). Check on the 2026-11-22 backtrack_one runs: 2,359/2,359
+   CONTINUE prefixes match the logged executor prompt hash.
+3. `run_branch_trials.py select|run` → `data/memory/trial_prefixes_<d>.json`, `trials_<d>.jsonl`: forced
+   CONTINUE / BRANCH / BACKTRACK from path-0, pre-branch/backtrack prefixes (balanced solved/failed, then
+   early/mid/late), then frozen Jev to the end; trial seeds `<pid>/trial/<k>/<action>/<r>`. `rebuild` checks the
+   prompt hash (after CONTINUE/BRANCH) and the remaining budget (always): 1,818/1,818 rebuilds pass on the 11-22 runs.
+4. `build_memory.py merge` → `data/memory/memory_v1.jsonl` (counterfactual_trials attached; source
+   `paired_rollouts`). Read-only input for the B3/M retrieval indexes.
+
+Smoke test (math_memory first 20, scratch outputs, not kept): 19/20, 68 transitions; 5 prefixes × eligible actions =
+13 trials, 0 errors, resume and write-once guards checked.

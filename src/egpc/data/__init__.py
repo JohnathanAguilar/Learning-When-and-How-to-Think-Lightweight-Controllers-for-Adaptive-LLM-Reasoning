@@ -26,6 +26,9 @@ def load_problems(dcfg: dict[str, Any], cache_dir: str = "data/raw") -> list[Pro
     if kind == "gpqa_dev":
         from egpc.data.benchmarks import load_gpqa_main_dev
         return load_gpqa_main_dev(cache_dir=cache_dir)
+    if kind == "gpqa_memory":
+        from egpc.data.benchmarks import load_gpqa_memory_pool
+        return load_gpqa_memory_pool(cache_dir=cache_dir)
     if kind == "gpqa_diamond":
         from egpc.data.benchmarks import load_gpqa_diamond
         return load_gpqa_diamond(cache_dir=cache_dir)

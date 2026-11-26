@@ -22,6 +22,20 @@ datasets:
     kind: game24
     split: train
     ids: data/splits/game24_dev.json
+  # --- Memory pools (Week 2): train-only, disjoint from every dev and test manifest (src/egpc/data/leakage.py).
+  # Traces generated here go into data/memory/; never used for tuning. ---
+  math_memory:       # MATH train minus math_dev/math_dev2, stratified, levels 4-5 upweighted
+    kind: math_train
+    split: train
+    ids: data/splits/math_memory.json
+  gpqa_memory:       # (GPQA main minus Diamond) + (extended minus main), minus gpqa_dev
+    kind: gpqa_memory
+    split: train
+    ids: data/splits/gpqa_memory.json
+  game24_memory:     # 24.csv rows 600-799 + 1000-1099 (dev 800-899, test 900-999 excluded)
+    kind: game24
+    split: train
+    ids: data/splits/game24_memory.json
   # --- Test sets, run early as an exploratory pre-freeze benchmark (2026-11-08, logged as SEEN in
   # notes/week_checkpoints.md; no tuning on these results). ---
   math500:

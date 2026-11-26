@@ -172,6 +172,6 @@ def grader_for(kind: str):
         return MathGrader()
     if kind == "game24":
         return Game24Grader()
-    if kind in ("gpqa_diamond", "gpqa_dev"):
+    if kind in ("gpqa_diamond", "gpqa_dev", "gpqa_memory"):
         return ChoiceGrader()
     raise ValueError(f"no grader for dataset kind {kind!r}")

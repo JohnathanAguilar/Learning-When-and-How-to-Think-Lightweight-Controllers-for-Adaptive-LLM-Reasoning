@@ -11,3 +11,11 @@ results/runs/*
 results/logs/*
 !**/.gitkeep
 !data/splits/*.json
+# experience memory (write-once outputs) are versioned; full trial run records stay local
+!data/memory/transitions_*.jsonl
+!data/memory/transitions_*.meta.json
+!data/memory/trial_prefixes_*.json
+!data/memory/trials_*.jsonl
+!data/memory/memory_v*.jsonl
+!data/memory/memory_v*.meta.json
+data/memory/*.records.jsonl

@@ -21,14 +21,18 @@ from egpc.state import ReasoningState
 
 
 async def run_stepwise(problem: Problem, client: Any, method_cfg: dict[str, Any], seed: int,
-                       grader=None) -> dict[str, Any]:
+                       grader=None, *, state: ReasoningState | None = None, budget: Budget | None = None,
+                       policy=None) -> dict[str, Any]:
+    """Run one problem. `state`/`budget`/`policy` resume from a rebuilt prefix (paired trials,
+    src/egpc/memory/branch_trials.py); by default a fresh state, the method's budget and policy."""
     grader = grader or GSM8KGrader()
-    state = ReasoningState(problem_id=problem.id, question=problem.question,
-                           header=render_header(build_user_content(problem.question, method_cfg)))
-    budget = Budget.from_cfg(method_cfg.get("budget"))
+    if state is None:
+        state = ReasoningState(problem_id=problem.id, question=problem.question,
+                               header=render_header(build_user_content(problem.question, method_cfg)))
+    budget = budget if budget is not None else Budget.from_cfg(method_cfg.get("budget"))
     actions_cfg = {**(method_cfg.get("actions") or {}), "answer_stem": getattr(grader, "answer_stem", None)}
     executor = StepExecutor(client, {**(method_cfg.get("stepwise") or {}), **actions_cfg})
-    policy = make_policy(method_cfg)
+    policy = policy or make_policy(method_cfg)
     error, selection = None, {"case": "error", "path": 0, "pred": None}
     t0 = time.perf_counter()
     try:

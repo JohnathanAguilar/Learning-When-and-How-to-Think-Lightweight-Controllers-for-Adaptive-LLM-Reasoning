@@ -76,3 +76,21 @@ def load_gpqa_main_dev(cache_dir: str = "data/raw", seed: int = 0) -> list[Probl
     dq = {str(q).strip() for q in diamond["Question"]}
     rows = [(i, r) for i, r in enumerate(main) if str(r["Question"]).strip() not in dq]
     return _gpqa_problems(rows, "gpqa_main", seed)
+
+
+def load_gpqa_extended_extra(cache_dir: str = "data/raw", seed: int = 0) -> list[Problem]:
+    """GPQA extended questions NOT in gpqa_main (hence not in Diamond either; matched on question text)."""
+    from datasets import load_dataset
+
+    ext = load_dataset("Idavidrein/gpqa", "gpqa_extended", split="train", cache_dir=str(ROOT / cache_dir))
+    main = load_dataset("Idavidrein/gpqa", "gpqa_main", split="train", cache_dir=str(ROOT / cache_dir))
+    diamond = load_dataset("Idavidrein/gpqa", "gpqa_diamond", split="train", cache_dir=str(ROOT / cache_dir))
+    seen = {str(q).strip() for q in main["Question"]} | {str(q).strip() for q in diamond["Question"]}
+    rows = [(i, r) for i, r in enumerate(ext) if str(r["Question"]).strip() not in seen]
+    return _gpqa_problems(rows, "gpqa_ext", seed)
+
+
+def load_gpqa_memory_pool(cache_dir: str = "data/raw", seed: int = 0) -> list[Problem]:
+    """Memory pool candidates: (gpqa_main minus Diamond) + (gpqa_extended minus gpqa_main).
+    The memory manifest further removes gpqa_dev."""
+    return load_gpqa_main_dev(cache_dir, seed) + load_gpqa_extended_extra(cache_dir, seed)

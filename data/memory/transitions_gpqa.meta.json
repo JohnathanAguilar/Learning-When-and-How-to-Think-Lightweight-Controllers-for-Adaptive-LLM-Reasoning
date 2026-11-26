@@ -1,0 +1,56 @@
+{
+  "schema_version": "mem-v1",
+  "actions_frozen_version": "2026-11-26-v2",
+  "domain": "gpqa",
+  "sources": [
+    {
+      "run": "results/runs/20261126-045640_b2_jev_adaptive_gpqa_memory",
+      "executor_model": "Qwen/Qwen3-8B-AWQ",
+      "actions_frozen_version": "2026-11-26-v2",
+      "method": "b2_jev_adaptive",
+      "source_run": "results/runs/20261126-045640_b2_jev_adaptive_gpqa_memory",
+      "dataset_key": "gpqa_memory"
+    }
+  ],
+  "n_predictions": 248,
+  "n_skipped_executor_errors": 1,
+  "leakage_checked_against": {
+    "math": 150,
+    "math_dev2": 150,
+    "gpqa_dev": 100,
+    "game24_dev": 100,
+    "math500": 500,
+    "aime2024": 30,
+    "game24": 100,
+    "gpqa": 198,
+    "memory": 247
+  },
+  "n_records": 1598,
+  "n_problems": 246,
+  "problem_accuracy": 0.4024,
+  "by_action": {
+    "ANSWER": {
+      "n": 166,
+      "final_correct": 73,
+      "paired": 0
+    },
+    "BACKTRACK": {
+      "n": 153,
+      "final_correct": 43,
+      "paired": 0
+    },
+    "BRANCH": {
+      "n": 63,
+      "final_correct": 19,
+      "paired": 0
+    },
+    "CONTINUE": {
+      "n": 1216,
+      "final_correct": 443,
+      "paired": 0
+    }
+  },
+  "by_domain": {
+    "gpqa": 1598
+  }
+}

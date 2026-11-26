@@ -173,4 +173,5 @@ Frozen action set: **CONTINUE / BRANCH / ANSWER** (soft finish). VERIFY is off; 
      text. The seed key gets a `/bt{n}` salt after the n-th backtrack; without backtracks the keys are unchanged.
 4. **AIME (30 problems) is too small** to separate methods. Treat it as exploratory, with confidence intervals and several seeds.
 5. **The memory traces must be generated with the frozen config** (`configs/actions_frozen.yaml`, version 2026-11-09). Any change after that needs a new version and a disclosed reason.
+   - *Update (2026-11-26):* frozen config is now **v2** (`2026-11-26-v2`, BACKTRACK one_checkpoint enabled; v1 archived in `configs/actions_frozen_v1.yaml`). Memory traces are generated under v2; see `notes/week_checkpoints.md`.
 6. **Before each run:** the vLLM server stops when the Claude Code session exits. Restart it with `scripts/serve_vllm.sh`.
