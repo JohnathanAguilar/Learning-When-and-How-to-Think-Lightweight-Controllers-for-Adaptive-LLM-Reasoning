@@ -1,0 +1,54 @@
+{
+ "branch": {
+  "game24": {
+   "n_paired_states": 180,
+   "n_informative": 63,
+   "share_branch_better": 0.603,
+   "mean_own_advantage": 0.039,
+   "auc_informative": 0.477,
+   "spearman_all": -0.004
+  },
+  "gpqa": {
+   "n_paired_states": 180,
+   "n_informative": 41,
+   "share_branch_better": 0.341,
+   "mean_own_advantage": -0.042,
+   "auc_informative": 0.542,
+   "spearman_all": 0.039
+  },
+  "math": {
+   "n_paired_states": 390,
+   "n_informative": 50,
+   "share_branch_better": 0.52,
+   "mean_own_advantage": 0.009,
+   "auc_informative": 0.431,
+   "spearman_all": -0.064
+  }
+ },
+ "branch_random": {
+  "game24": {
+   "n_paired_states": 180,
+   "n_informative": 63,
+   "share_branch_better": 0.603,
+   "mean_own_advantage": 0.039,
+   "auc_informative": 0.603,
+   "spearman_all": 0.107
+  },
+  "gpqa": {
+   "n_paired_states": 180,
+   "n_informative": 41,
+   "share_branch_better": 0.341,
+   "mean_own_advantage": -0.042,
+   "auc_informative": 0.594,
+   "spearman_all": 0.071
+  },
+  "math": {
+   "n_paired_states": 390,
+   "n_informative": 50,
+   "share_branch_better": 0.52,
+   "mean_own_advantage": 0.009,
+   "auc_informative": 0.441,
+   "spearman_all": -0.04
+  }
+ }
+}

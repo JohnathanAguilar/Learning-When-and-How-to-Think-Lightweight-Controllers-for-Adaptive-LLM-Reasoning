@@ -598,3 +598,23 @@ game24_dev with 2 seeds (base, base + 1), run sequentially in one session. G is 
 
 Also reported: share of problems branched, accuracy on branched problems, gate Jev cost, and fixed/broken
 attribution by whether the gate's choice differed.
+
+### Branch gate G — Pass 3 evidence and offline check (2026-11-27)
+
+Pass 3 (`results/logs/memory_pass3_cb_*.log`): 2,400 rollouts, 0 errors. From the same state:
+
+| Domain (states) | CONTINUE solved | BRANCH solved | informative states | BRANCH better / CONTINUE better |
+|---|---|---|---|---|
+| MATH (300) | 81.5% | 82.3% | 41 | 21 / 20 |
+| GPQA (150) | 53.3% | 48.3% | 37 | 12 / 25 |
+| Game24 (150) | 54.7% | 56.7% | 57 | 33 / 24 |
+
+Merged: `memory_v2.jsonl` (7,306 records; 2,817 trials) and index `data/indexes/memory_v2_bge-small`.
+
+`branch-loo` (`results/logs/branch_loo_v2.json`; all paired states, Pass 2 + 3). The neighbours' branch advantage does
+**not** predict a state's own advantage. Informative-state AUC: MATH 0.43, GPQA 0.54, Game24 0.48, vs random
+paired states 0.44 / 0.59 / 0.60. Spearman is between −0.06 and +0.04. The only usable signal is domain-level
+(GPQA: branching is worse on average), which random same-domain evidence conveys just as well.
+Smoke (3 Game24 + 3 GPQA dev, deleted): 0 errors, gate only while BRANCH is eligible, BRANCH never offered to the
+main question after NO_BRANCH. But the gate branched on 5/6 problems, vs B2's ~24% of problems: asked at every
+eligible step, it eventually says yes, so tokens may exceed the +10% rule.
