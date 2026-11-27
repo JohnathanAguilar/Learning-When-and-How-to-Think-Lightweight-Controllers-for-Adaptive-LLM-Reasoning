@@ -659,3 +659,32 @@ No accuracy claim from the pilots (3 iterations, different batches per iteration
 Next (scripted, not run): full M with `adv_std_floor 0.1` (and test `reward.kind gated`); greedy eval of every
 5th adapter on `math_rl_cal`/`game24_rl_cal`; B6 at a matched number of executor tokens; then M-ckpt vs A4,
 A1–A3, and the held-out eval with paired bootstrap vs B4 / LinUCB / B2 v2 (B2 rerun in the same session).
+
+### Full multi-turn GRPO (M), one pass — dev results (2026-11-27)
+
+Run `results/rl/20261127-121209_rl_m_grpo_multi_multi_full1` (`--set iterations=69 adv_std_floor=0.1`; all other
+settings from `configs/rl_train.yaml`): 1,100 training questions, G=4, 69 iterations × 16 questions, 2h15m, 0 errors.
+Calibration (150 = math_rl_cal 100 + game24_rl_cal 50, greedy) vs B4 on the same questions (73.3%, ~1,390 tok):
+iter10 70.0% / 1,042 tok · iter20 72.7% / 1,102 · iter30 73.3% / 1,093 · iter40 74.0% / 1,140 · iter50 72.7% / 982 ·
+iter60 73.3% / 1,309. Accuracy stayed flat, the policy got cheaper, it never learned BACKTRACK (≤ 0.1%), and late
+in the run it drifted toward CONTINUE.
+
+Dev (B2 v2 rerun fresh in this session, so paired stats are available; `results/logs/rl_pilot/compare_full1.md`):
+
+| Method | MATH pooled | GPQA-dev | Game24-dev | domain mean | mean tok | Δ vs B2 v2 [95% CI] | Δ vs B4 [95% CI] |
+|---|---|---|---|---|---|---|---|
+| B2 v2 (Jev, fresh) | 82.0% | 44.0% | 70.0% | 65.3% | 1,505 | — | +3.7 [−0.3, +8.0] |
+| B4 prompted | 83.0% | 43.0% | 59.0% | 61.7% | 1,477 | −3.7 [−7.6, +0.4] | — |
+| B3 LinUCB | 72.3% | 46.0% | 61.0% | 59.8% | 1,027 | −5.6 [−10.0, −0.9] | −1.9 [−6.6, +2.6] |
+| M iter40 (best cal) | 83.0% | 38.0% | 64.0% | 61.7% | 1,187 | −3.7 [−7.7, +0.3] | +0.0 [−3.8, +3.7] |
+| M final (iter69) | 83.7% | 40.0% | 60.0% | 61.2% | 1,273 | −4.1 [−8.1, −0.1] | −0.4 [−3.7, +2.7] |
+
+Reading:
+- **GRPO did not change accuracy vs its initialization** (M vs B4: 28 fixed / 28 broken for iter40, 22 / 22 for final).
+  It bought **~14–20% fewer executor tokens** (−290 / −204 per problem vs B4) at equal accuracy.
+- **No learned controller beats B2 v2 (Jev).** All sit ~4 points below on the domain mean. The gap is Game24
+  (70% vs 59–64%) and it comes from B4's prior: M still BRANCHes at its first Game24 decision on 98–100% of problems.
+  One pass of GRPO did not unlearn that.
+- BACKTRACK was never adopted (0.0% on dev), consistent with the paired trials (no individual BACKTRACK benefit).
+  The doc's sequential-coordination hypothesis has no support from this run.
+- B2 v2 fresh (65.3%) vs the morning rerun (66.8%) shows the ±2–3 pt run-to-run noise again.
