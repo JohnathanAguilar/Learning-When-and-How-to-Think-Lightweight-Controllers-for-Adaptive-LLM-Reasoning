@@ -530,6 +530,7 @@ and re-run one method at a time. Contention changes speed only, not budgets or c
 Paired vs B2 v2 (fixed / broken, all 500): M +12/−43 (p < 0.001), B3 +15/−34 (p = 0.01), random +16/−32
 (p = 0.03). M vs B3 +19/−31 (p = 0.12); M vs random +19/−34 (p = 0.05).
 
+**[Superseded 2026-11-27 — see "Correction: B2 v2 rerun" below; only the M deficit survives the rerun.]**
 **H1/H2 not supported on dev: every memory condition is worse than no memory, and state memory is the worst.**
 Memories shift Jev away from CONTINUE (Game24: 72% → 67% under M) toward BACKTRACK/ANSWER (8.2% → 11.8%,
 10.7% → 12.4%). The M memories shown are mostly CONTINUE records with bad outcomes: 74–78% of them are CONTINUE
@@ -537,3 +538,37 @@ records, and 44% (Game24) / 61% (GPQA) of them end with a wrong final answer. A 
 "similar state → CONTINUE → wrong" as a reason to stop or redo work. Caveats: one run per condition. Same-seed
 reruns are not exactly reproducible (B2 v1 MATH-dev was 78% and 82% on two runs), and B2 v2 is from 11-22, not
 rerun today. A fresh B2 v2 rerun would size the run-to-run noise before any redesign.
+
+### Correction: B2 v2 rerun (2026-11-27)
+
+The 11-22 B2 v2 numbers were the best of four action variants picked on these same dev sets (winner's curse),
+and the executor is not deterministic under fixed seeds: same config, same server, yet the reasoning text differs
+on ~45% of problems between runs (9% already at step 0, before any Jev decision). So B2 v2
+(`b2_jev_adaptive`, frozen v2) was rerun today, one dataset at a time, 0 errors (`results/logs/memory_dev/b2_v2_rerun_*.log`).
+
+| Method | MATH pooled (300) | GPQA-dev | Game24-dev | 3-domain mean | mean tok |
+|---|---|---|---|---|---|
+| B2 v2 (11-22, selected) | 83.7% | 50.0% | 76.0% | 69.9% | 1,475 |
+| **B2 v2 rerun (11-27)** | **82.3%** | **43.0%** | **75.0%** | **66.8%** | 1,547 |
+| B3 question memory | 82.7% | 40.0% | 70.0% | 64.2% (−2.6) | 1,524 |
+| M state memory | 80.3% | 43.0% | 62.0% | 61.8% (−5.0) | 1,472 |
+| Random memory | 81.0% | 47.0% | 71.0% | 66.3% (−0.5) | 1,486 |
+
+Paired (fixed / broken, 500 problems): B2 v2 rerun vs 11-22 +11/−23 (p = 0.06): same config, 3.1 points
+lower, which is the size of pure run-to-run noise plus selection. Vs the rerun: **M +16/−35 (p = 0.01)**, B3 +14/−21
+(p = 0.31), random +19/−23 (p = 0.64).
+
+Revised reading:
+- B3 and random memory are **within noise of no memory** (no evidence of help or harm).
+- **M is still worse** (−5.0 points, p = 0.01), concentrated on Game24 (62% vs 75%; +3/−16) and MATH-dev (+3/−7);
+  GPQA is a tie (43% vs 43%). H1 (state memory helps) is not supported. H2 (state beats question) is not
+  supported, and the direction is reversed (M vs B3 +19/−31, p = 0.12).
+- Attribution (vs 11-22 B2 v2, first decision where Jev's choice differed while the prefix text was still identical):
+  most flips happen with identical Jev choices (sampling). Memory-caused divergences hurt more than they help
+  (M 14 broken / 4 fixed, p ≈ 0.03; B3 11 / 3; random 6 / 2), mostly CONTINUE → BRANCH/ANSWER switches.
+- Likely mechanism for M: ~75% of shown records are CONTINUE, outcomes are single noisy rollouts, and early-step
+  state keys are dominated by the restated problem, so M is a noisy question match whose snippets add little
+  action signal. On Game24 (near-identical early states, neighbour scores ≈ 0.98) it shows many "CONTINUE → wrong"
+  records and Jev backtracks or answers more often.
+- Method note: single dev runs carry ±3-point noise; future adoption decisions should use paired reruns or
+  ≥ 2 seeds per arm, and the reference arm must be rerun in the same session.

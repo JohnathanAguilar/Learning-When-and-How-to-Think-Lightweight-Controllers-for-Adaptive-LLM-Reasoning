@@ -16,12 +16,6 @@
    "gpqa_dev": "results/runs/20261109-024302_b2_jev_adaptive_gpqa_dev",
    "game24_dev": "results/runs/20261109-031508_b2_jev_adaptive_game24_dev"
   },
-  "B2 v2": {
-   "math": "results/runs/20261122-054258_b2_jev_backtrack_one_math",
-   "math_dev2": "results/runs/20261122-054652_b2_jev_backtrack_one_math_dev2",
-   "gpqa_dev": "results/runs/20261122-054932_b2_jev_backtrack_one_gpqa_dev",
-   "game24_dev": "results/runs/20261122-055315_b2_jev_backtrack_one_game24_dev"
-  },
   "B3 (question)": {
    "math": "results/runs/20261126-134111_b3_jev_question_memory_math",
    "math_dev2": "results/runs/20261126-135114_b3_jev_question_memory_math_dev2",
@@ -39,6 +33,28 @@
    "math_dev2": "results/runs/20261126-135114_abl_random_memory_math_dev2",
    "gpqa_dev": "results/runs/20261126-135734_abl_random_memory_gpqa_dev",
    "game24_dev": "results/runs/20261126-150441_abl_random_memory_game24_dev"
+  },
+  "B2 v2 rerun": {
+   "math": "results/runs/20261127-055813_b2_jev_adaptive_math",
+   "math_dev2": "results/runs/20261127-060208_b2_jev_adaptive_math_dev2",
+   "gpqa_dev": "results/runs/20261127-060445_b2_jev_adaptive_gpqa_dev",
+   "game24_dev": "results/runs/20261127-060849_b2_jev_adaptive_game24_dev"
+  },
+  "B2 v2 (11-22)": {
+   "math": "results/runs/20261122-054258_b2_jev_backtrack_one_math",
+   "math_dev2": "results/runs/20261122-054652_b2_jev_backtrack_one_math_dev2",
+   "gpqa_dev": "results/runs/20261122-054932_b2_jev_backtrack_one_gpqa_dev",
+   "game24_dev": "results/runs/20261122-055315_b2_jev_backtrack_one_game24_dev"
   }
- }
+ },
+ "order": [
+  "B0b",
+  "B1",
+  "B2 v1",
+  "B2 v2 (11-22)",
+  "B2 v2 rerun",
+  "B3 (question)",
+  "M (state)",
+  "Random mem"
+ ]
 }
