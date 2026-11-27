@@ -156,3 +156,10 @@ def test_zero_advantage_everywhere_means_no_update():
     samples, st = build_samples([[(0.5, [_dec()]), (0.5, [_dec()])]])
     assert samples == [] and update(c, None, samples, {}) == []
     assert math.isclose(st["zero_adv_frac"], 1.0)
+
+
+def test_std_floor_keeps_cost_only_groups_small():
+    adv, _ = group_advantages([0.95, 0.94, 0.96, 0.95])            # all correct, cost-only spread
+    assert max(abs(a) for a in adv) > 1.0
+    adv, _ = group_advantages([0.95, 0.94, 0.96, 0.95], std_floor=0.1)
+    assert max(abs(a) for a in adv) < 0.15

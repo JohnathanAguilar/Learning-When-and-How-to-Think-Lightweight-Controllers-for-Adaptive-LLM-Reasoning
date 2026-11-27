@@ -14,6 +14,7 @@ weight_decay: 0.0
 epochs: 2                       # full-batch updates per iteration (epoch 0 on-policy, epoch 1 exercises the clip)
 minibatch: 8                    # decisions per forward/backward (gradient accumulated over the whole batch)
 clip_eps: 0.2
+adv_std_floor: 0.0             # 0 = doc formula; pilot suggests ~0.1 (see src/egpc/rl/grpo.py)
 beta: 0.02                      # exact KL to the initial policy (adapter disabled)
 max_grad_norm: 1.0
 rollout_concurrency: 32         # concurrent episodes against the vLLM executor

@@ -96,7 +96,9 @@ def update(controller, optimizer, samples: list[DecisionSample], cfg: dict[str, 
     if not samples:
         return []
     mb = int(cfg.get("minibatch", 8))
-    controller.model.eval()                       # no dropout: rho is exactly 1 on the first epoch
+    # train() is required: transformers disables gradient checkpointing in eval mode (-> OOM). LoRA, attention
+    # and hidden dropout are all 0, so train mode is numerically identical to eval; rho == 1 on epoch 0.
+    controller.model.train()
     with controller.lock:
         gap = reference_logps(controller, samples, float(cfg.get("temperature", 1.0)), mb)
         out = []
@@ -115,8 +117,10 @@ def update(controller, optimizer, samples: list[DecisionSample], cfg: dict[str, 
             gn = torch.nn.utils.clip_grad_norm_(params, float(cfg.get("max_grad_norm", 1.0)))
             optimizer.step()
             out.append({"epoch": epoch, "loss": agg["loss"], "grad_norm": float(gn), **(gap if epoch == 0 else {}),
+                        "max_mem_gb": round(torch.cuda.max_memory_allocated() / 2 ** 30, 2) if torch.cuda.is_available() else 0,
                         **{k: agg[k] / n for k in ("ratio_mean", "clip_frac", "kl_mean")},
                         "ratio_max": agg["ratio_max"] / n})
+    controller.model.eval()
     for s in samples:
         s.meta.pop("_ref_a", None)
         s.meta.pop("_ref_c", None)
@@ -146,7 +150,8 @@ def rollout_metrics(groups: list[list[Episode]]) -> dict[str, Any]:
             "first_decision_answer_rate": sum(a == "ANSWER" for a in first) / max(1, len(first)),
             "budget_forced_rate": sum(bool(e.record.get("truncated")) for e in eps) / max(1, len(eps)),
             "errors": sum(bool(e.record.get("error")) for e in eps),
-            "oracle_any_correct_group": sum(any(e.correct for e in g) for g in groups) / max(1, len(groups))}
+            "oracle_any_correct_group": sum(any(e.correct for e in g) for g in groups) / max(1, len(groups)),
+            "mixed_correctness_groups": sum(0 < sum(e.correct for e in g) < len(g) for g in groups) / max(1, len(groups))}
 
 
 # ------------------------------------------------------------------ loops
@@ -198,7 +203,8 @@ async def train_multi_turn(controller, client, items: list[tuple[Any, Any]], met
                                       concurrency=int(cfg.get("rollout_concurrency", 32)),
                                       on_episode=lambda e: log.write("rollouts.jsonl", {"iter": it, **e.summary()}))
         t_roll = time.perf_counter() - t0
-        samples, sstats = build_samples([[(e.reward, e.decisions) for e in g] for g in groups])
+        samples, sstats = build_samples([[(e.reward, e.decisions) for e in g] for g in groups],
+                                        std_floor=float(cfg.get("adv_std_floor", 0.0)))
         t1 = time.perf_counter()
         upd = await asyncio.to_thread(update, controller, opt, samples, cfg)
         rec = {"iter": it, **rollout_metrics(groups), **sstats, "update": upd,
@@ -326,7 +332,8 @@ async def train_single_step(controller, client, items, method_cfg, cfg, out_dir:
 
         groups = [g for g in await asyncio.gather(*(group(p, gr) for p, gr in batch)) if g]
         t_roll = time.perf_counter() - t0
-        samples, sstats = build_samples([[(e.reward, e.decisions) for e in g] for g in groups])
+        samples, sstats = build_samples([[(e.reward, e.decisions) for e in g] for g in groups],
+                                        std_floor=float(cfg.get("adv_std_floor", 0.0)))
         t1 = time.perf_counter()
         upd = await asyncio.to_thread(update, controller, opt, samples, cfg)
         rec = {"iter": it, **rollout_metrics(groups), **sstats, "update": upd, "rollout_s": round(t_roll, 1),

@@ -572,3 +572,90 @@ Revised reading:
   records and Jev backtracks or answers more often.
 - Method note: single dev runs carry ±3-point noise; future adoption decisions should use paired reruns or
   ≥ 2 seeds per arm, and the reference arm must be rerun in the same session.
+
+## RL controller — revised direction (2026-11-27)
+
+Direction: `revised_grpo_adaptive_reasoning_direction.md`. Replace Jev with Qwen3-1.7B (thinking off, LoRA r=16)
+trained by multi-turn GRPO. The executor (Qwen3-8B-AWQ), frozen v2 actions, budgets, masks and selector are
+unchanged. Memory (old B3/M) is archived as a negative ablation. New IDs are in `configs/methods/rl/` (`rl_` prefix;
+the doc's B3 = LinUCB and M = multi-turn GRPO are not the old memory arms). **Reference B2 v2 = the 11-27 rerun
+(66.8% domain mean)**, not the doc's 69.9% (winner's curse, see the correction above).
+
+Infrastructure (`src/egpc/rl/`, README "RL controller"):
+- The controller scores fixed action digits 1–5 after `Action: ` under the eligibility mask (no generation, so it is
+  100% valid by construction). An optional checkpoint head scores ` A`..` H` over the latest ≤ 8 eligible
+  checkpoints (`use_frozen_actions: ckpt` → `configs/actions_frozen_ckpt.yaml`; v2 = A4 fixed checkpoints).
+- Reward `1[correct] − 0.2·C/2000`, C = executor completion tokens incl. selector. GRPO as documented in
+  `src/egpc/rl/grpo.py`: group advantages, zero-std groups dropped, 1/(G'·T_i) weights, clip 0.2, exact masked KL
+  (β 0.02) to the adapter-disabled initial policy. Old log-probs are re-scored in the training minibatches, so
+  epoch 0 has ρ = 1 exactly. The rollout-vs-trainer bf16 gap is logged (mean 0.04–0.05 nats, max up to 1.4).
+- Setup notes: `/workspace` refuses chmod, so venvs live on `/` (`/venv/main`, `/opt/venvs/vllm`). vLLM is at
+  `gpu_memory_utilization 0.55` (server-side only). Training must use `model.train()` (gradient checkpointing is
+  off in eval mode, which OOM'd at 55 GB). Peak is now 7.9 GB.
+
+Fresh splits (`scripts/rl/make_rl_splits.py`, leakage-checked on id / text / Game24 multiset): `math_rl_train`
+800 and `math_rl_cal` 100 (MATH train minus dev, MATH-500 strata); `game24_rl_train` 300 and `game24_rl_cal` 50.
+24.csv already contains all 1,362 solvable 1–13 puzzles, so "generated" Game24 = unused 24.csv rows 400–799,
+1000–1099, 1200–1361. Held-out test (untouched): `math_heldout` 500 (MATH test minus MATH-500) and `game24_heldout`
+100 (rows 1100–1199; **harder than the seen 900–999**: human solve rate 75.0% vs 85.9%). GPQA has no unseen pool,
+so Diamond stays SEEN/secondary.
+
+### P1 — B2 v2 intervention audit
+- Observational (memory_v1, 7,306 Jev decisions; `results/logs/rl_pilot/audit_b2v2_memory.md`): BRANCH/BACKTRACK
+  are used mostly on problems that fail anyway (Game24: 48% final accuracy with a backtrack vs 88% without; MATH
+  31% vs 87%). Selector: branched Game24 problems have 61.3% oracle vs 60.0% selected; GPQA 41.5% vs 30.2%
+  (6 correct paths rejected).
+- Paired rollouts (`scripts/rl/paired_trials.py`; 30 MATH + 30 Game24 training prefixes; random path-0 decision
+  k ∈ 0..4; forced first action then frozen Jev; 4 rollouts per action; 596 rollouts, 0 errors;
+  `results/logs/rl_pilot/audit_b2v2_trials_r4.md`). Difference vs CONTINUE at identical prefixes:
+
+| Domain | BRANCH | BACKTRACK |
+|---|---|---|
+| MATH | −2.5 pts [−7.5, +1.7] (30) | −3.1 pts [−15.6, +6.2] (16) |
+| Game24 | +1.7 pts [−5.8, +9.2] (30) | −1.9 pts [−9.6, +5.8] (13) |
+
+  **No individual benefit of BRANCH or BACKTRACK at random prefixes** (all CIs include 0; the old 1-rollout trials
+  hinted at a Game24 gain, which did not replicate). Any learned gain must come from *when* to intervene, not
+  from the interventions per se. That makes a learned policy useful only if it can find the rare good timing.
+
+### P2 — B4 prompted controller (dev; `results/logs/rl_pilot/compare.md`)
+| Method | MATH pooled | GPQA-dev | Game24-dev | domain mean | mean tok | ctrl calls / s per call |
+|---|---|---|---|---|---|---|
+| B2 v2 rerun (Jev) | 82.3% | 43.0% | 75.0% | 66.8% | 1,547 | — |
+| B4 prompted (Qwen3-1.7B) | 83.0% | 43.0% | 59.0% | 61.7% | 1,477 | 7.05 / 0.18 s (843 in-tok) |
+| B3 LinUCB (300 train q) | 72.3% | 46.0% | 61.0% | 59.8% | 1,027 | 4.67 / 0.28 s |
+
+Gate: valid 100% by construction, overhead ≈ 840 prompt tokens and 0.18 s per decision (18–28% of wall-clock
+under load). Not collapsed, but **stereotyped**: B4 branches at its first decision on 88% of problems (100% on
+Game24), then mostly CONTINUEs, and almost never BACKTRACKs (0.5%). The Game24 deficit (59% vs 75%) is that
+policy. No SFT warm start needed by the gate rule; GRPO starts from B4. Since B2 predictions.jsonl are not on this
+machine, B2 contributes accuracy and tokens only (no paired stats vs B2).
+
+### P3 — LinUCB (B3)
+Trained online on 150 MATH + 150 Game24 training questions (α 1.0, one episode each; updates C 647 / BT 162 /
+BR 230 / A 359), then evaluated greedily. It is cheaper (−450 tokens/problem vs B4) but answers early much more
+(26% of decisions). MATH drops to 72.3%; vs B4 it is +34 / −61 problems (sign p = 0.007), domain mean −1.9 pts
+[−6.6, +2.6]. It is an accuracy-for-cost operating point, not a better controller at λ = 0.2.
+
+### P4 — GRPO pilots (`results/rl/*_pilot/`)
+Multi-turn M: 48 questions (24 + 24), G = 4, 3 iterations × 16 questions. B6: 32 start states, G = 4, 2 iterations.
+Gates:
+- Loss masking / log-probs: ρ = 1.000 and KL = 0 on epoch 0 of the first update. Epoch 1: clip fraction ≈ 0.10,
+  KL ≤ 0.033, grad norm 4–6. No NaN, 0 rollout errors, peak memory 7.9 GB.
+- Early stopping: first-decision ANSWER ≤ 3%, budget-forced ≤ 1.6%. But ANSWER's share of all decisions rose
+  18% → 24% → 28% over 3 iterations (watch).
+- **Reward signal: only 6/16, 0/16, 6/16 groups per iteration had mixed correctness.** zero_adv_frac = 0 only
+  because the cost term breaks ties. Plain std normalization then turns tiny token gaps in all-correct groups
+  into ±1 advantages, a likely driver of the ANSWER drift. An optional `adv_std_floor` was added (default 0 = doc
+  formula; suggest 0.1 for the full run) plus a `mixed_correctness_groups` metric.
+- B6: the sampled first actions are 94–98% BRANCH (inherited B4 prior). Entropy is 0.20 vs 0.28–0.32 for multi-turn decisions.
+- Throughput (shared executor, 3–4 jobs at once): 650–2,200 executor tok/s; per iteration ≈ 30–120 s rollout +
+  100–145 s update (~350 decisions). Full M (1,100 questions × G=4 ≈ 4.6M executor tokens per pass ≈ 69 iterations)
+  ≈ 3–4 h per pass on this H200, dominated by the update. Speedups: larger minibatch, fewer epochs, shared-prefix
+  caching.
+
+No accuracy claim from the pilots (3 iterations, different batches per iteration).
+
+Next (scripted, not run): full M with `adv_std_floor 0.1` (and test `reward.kind gated`); greedy eval of every
+5th adapter on `math_rl_cal`/`game24_rl_cal`; B6 at a matched number of executor tokens; then M-ckpt vs A4,
+A1–A3, and the held-out eval with paired bootstrap vs B4 / LinUCB / B2 v2 (B2 rerun in the same session).

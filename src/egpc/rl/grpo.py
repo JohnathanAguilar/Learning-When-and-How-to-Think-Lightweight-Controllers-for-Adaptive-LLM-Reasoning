@@ -1,8 +1,11 @@
 """Multi-turn GRPO objective over controller decisions (revised direction §4). Pure torch, no model code.
 
 Fixed, documented choices (change only with a note in notes/week_checkpoints.md):
-- Advantage: A_i = (R_i - mean_g R) / (std_g R + eps), population std over the G episodes of one question.
-  Groups with std == 0 carry no ranking signal and are DROPPED (counted as zero-advantage groups).
+- Advantage: A_i = (R_i - mean_g R) / (max(std_g R, std_floor) + eps), population std over the G episodes of one
+  question. Groups with std == 0 carry no ranking signal and are DROPPED (counted as zero-advantage groups).
+  std_floor = 0 (default) is the doc's formula. Pilot finding (2026-11-27): most groups are all-correct or
+  all-wrong, so their whole std comes from the token-cost term and plain normalization inflates tiny cost gaps
+  to +-1 advantages. A floor (e.g. 0.1) keeps such groups' cost signal at its true, small scale.
 - Every scored decision t of episode i gets A_i (coarse episode-level credit).
 - Policy log-prob of a decision = log pi(action | s) [+ log pi(checkpoint | s, action) when the checkpoint head
   chose among >= 2 candidates]. Forced decisions (one eligible action / one candidate) are never scored.
@@ -35,14 +38,14 @@ def exact_kl(logp: torch.Tensor, logq: torch.Tensor, mask: torch.Tensor) -> torc
     return (lp.exp() * mask * (lp - lq)).sum(-1)
 
 
-def group_advantages(rewards: list[float], eps: float = 1e-6) -> tuple[list[float], bool]:
-    """-> (advantages, zero_std). Population std (ddof=0)."""
+def group_advantages(rewards: list[float], eps: float = 1e-6, std_floor: float = 0.0) -> tuple[list[float], bool]:
+    """-> (advantages, zero_std). Population std (ddof=0), floored at std_floor."""
     n = len(rewards)
     mean = sum(rewards) / n
     std = math.sqrt(sum((r - mean) ** 2 for r in rewards) / n)
     if std < 1e-8:
         return [0.0] * n, True
-    return [(r - mean) / (std + eps) for r in rewards], False
+    return [(r - mean) / (max(std, std_floor) + eps) for r in rewards], False
 
 
 @dataclass
@@ -68,13 +71,13 @@ class DecisionSample:
         return self.action.old_logp + (self.ckpt.old_logp if self.ckpt else 0.0)
 
 
-def build_samples(groups: list[list[tuple[float, list[DecisionSample]]]], eps: float = 1e-6
-                  ) -> tuple[list[DecisionSample], dict[str, Any]]:
+def build_samples(groups: list[list[tuple[float, list[DecisionSample]]]], eps: float = 1e-6,
+                  std_floor: float = 0.0) -> tuple[list[DecisionSample], dict[str, Any]]:
     """groups[q] = [(reward_i, decisions_i) for the G episodes of question q] -> weighted samples + stats."""
     kept: list[tuple[float, list[DecisionSample]]] = []
     n_zero = 0
     for g in groups:
-        adv, zero = group_advantages([r for r, _ in g], eps)
+        adv, zero = group_advantages([r for r, _ in g], eps, std_floor)
         if zero:
             n_zero += 1
             continue
