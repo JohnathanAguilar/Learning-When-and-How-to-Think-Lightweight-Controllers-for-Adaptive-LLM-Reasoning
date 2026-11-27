@@ -42,12 +42,15 @@ def stage(r: MemoryRecord, n_candidates: int) -> str:
     return "early" if f < 1 / 3 else "mid" if f < 2 / 3 else "late"
 
 
-def select_prefixes(records: list[MemoryRecord], n: int, seed: int) -> list[MemoryRecord]:
-    """One prefix per problem, n problems balanced over (problem solved?) x (early/mid/late)."""
+def select_prefixes(records: list[MemoryRecord], n: int, seed: int,
+                    exclude_problem_ids=()) -> list[MemoryRecord]:
+    """One prefix per problem, n problems balanced over (problem solved?) x (early/mid/late).
+    `exclude_problem_ids`: problems already used by an earlier prefix selection."""
     rng = random.Random(seed)
+    excl = set(exclude_problem_ids)
     by_problem: dict[str, list[MemoryRecord]] = defaultdict(list)
     for r in records:
-        if is_candidate(r):
+        if is_candidate(r) and r.problem_id not in excl:
             by_problem[r.problem_id].append(r)
     cells: dict[tuple, list[MemoryRecord]] = defaultdict(list)
     for pid in sorted(by_problem):

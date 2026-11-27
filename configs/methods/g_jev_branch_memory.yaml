@@ -1,0 +1,21 @@
+name: g_jev_branch_memory
+method: stepwise
+policy: jev
+use_frozen_actions: true      # actions_frozen v2: CONTINUE / BRANCH / BACKTRACK (one_checkpoint) / ANSWER
+description: >-
+  G (branch-only experience): B2, except that when BRANCH is eligible Jev first answers a separate
+  BRANCH / NO_BRANCH question shown k = 3 similar training states with paired CONTINUE-vs-BRANCH outcomes
+  (plus an aggregate line). NO_BRANCH -> the unchanged B2 question without BRANCH and without memory.
+controller:
+  jev_config: configs/jev.yaml
+  recent_chars: 1500          # tail of the labelled trace shown to Jev
+  memory: none                # the main CONTINUE/BACKTRACK/ANSWER question sees NO memory (as B2)
+  branch_gate:                # separate Jev BRANCH / NO_BRANCH question when BRANCH is eligible
+    mode: memory
+    retrieval_config: configs/retrieval_branch.yaml
+  max_concurrency: 8
+budget:                       # shared setting for B2 / B3 / M / A2
+  max_completion_tokens: 6144
+  max_path_tokens: 4096       # each path gets B0b's budget
+executor:
+  max_tokens: 4096

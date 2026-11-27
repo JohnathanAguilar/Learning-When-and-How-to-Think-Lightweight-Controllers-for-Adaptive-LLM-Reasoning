@@ -1,0 +1,16 @@
+# Retrieval for the branch gate (method G): branch evidence from states with paired CONTINUE-vs-BRANCH trials.
+memory: data/memory/memory_v2.jsonl          # v1 + CONTINUE-vs-BRANCH paired trials (trials_*_cb.jsonl)
+index_dir: data/indexes/memory_v2_bge-small   # built by scripts/build_index.py (write-once)
+encoder:
+  name: BAAI/bge-small-en-v1.5
+  revision: 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a   # pinned HF commit
+  device: cpu              # keep the GPU for the vLLM executor
+  batch_size: 64
+  max_seq_length: 512
+k: 3                       # memories shown to Jev per decision (same for every mode)
+max_chars_per_memory: 500  # matched retrieved-text budget across B3 / M / random
+state_weights:             # M score = question * cos(q) + state * cos(trace tail + actions + budget)
+  question: 0.5
+  state: 0.5
+one_per_problem: true      # at most one retrieved memory per source training problem
+random_seed: 20261126      # random-memory control

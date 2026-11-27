@@ -21,7 +21,7 @@ from egpc.evaluation.metrics import summarize
 from egpc.executor.llm_client import ExecutorClient
 from egpc.methods.standard_cot import run_cot
 from egpc.methods.stepwise import run_stepwise
-from egpc.controller.jev_controller import get_retriever, memory_mode
+from egpc.controller.jev_controller import GATE_MODES, gate_cfg, get_retriever, memory_mode
 from egpc.memory.retrieval import domain_for
 from egpc.selection.math_grader import grader_for
 from egpc.utils.config import load_config
@@ -79,11 +79,14 @@ async def main() -> int:
                       seed, ids=manifest["ids"] if manifest else None)
     grader = grader_for(d["kind"])
     ctrl = method.get("controller") or {}
-    if memory_mode(ctrl):
-        # B3 / M / random memory: retrieve only from this dataset's domain of the training-only memory
+    gate = gate_cfg(ctrl)
+    r_mode = memory_mode(ctrl) or (GATE_MODES[gate["mode"]] if gate else None)
+    if r_mode:
+        # B3 / M / random memory / branch gate G: retrieve only from this dataset's domain of the training memory
         ctrl["domain"] = ctrl.get("domain") or domain_for(d["kind"])
         # load the index and encoder once up front so the one-time load isn't charged to the first problems
-        get_retriever(memory_mode(ctrl), ctrl.get("retrieval_config", "configs/retrieval.yaml")).encoder.encode(["warm-up"])
+        rcfg = (gate or {}).get("retrieval_config") or ctrl.get("retrieval_config", "configs/retrieval.yaml")
+        get_retriever(r_mode, rcfg).encoder.encode(["warm-up"])
 
     client = ExecutorClient(ex)
     info = await client.server_info()

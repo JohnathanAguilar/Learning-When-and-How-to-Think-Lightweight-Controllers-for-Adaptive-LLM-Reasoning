@@ -1,0 +1,20 @@
+name: g_jev_branch_random
+method: stepwise
+policy: jev
+use_frozen_actions: true      # actions_frozen v2: CONTINUE / BRANCH / BACKTRACK (one_checkpoint) / ANSWER
+description: >-
+  G control: the same two-question structure with k = 3 RANDOM same-domain paired states as evidence
+  (seeded per query); separates relevant branch experience from merely showing outcome examples.
+controller:
+  jev_config: configs/jev.yaml
+  recent_chars: 1500          # tail of the labelled trace shown to Jev
+  memory: none                # the main CONTINUE/BACKTRACK/ANSWER question sees NO memory (as B2)
+  branch_gate:                # separate Jev BRANCH / NO_BRANCH question when BRANCH is eligible
+    mode: random
+    retrieval_config: configs/retrieval_branch.yaml
+  max_concurrency: 8
+budget:                       # shared setting for B2 / B3 / M / A2
+  max_completion_tokens: 6144
+  max_path_tokens: 4096       # each path gets B0b's budget
+executor:
+  max_tokens: 4096

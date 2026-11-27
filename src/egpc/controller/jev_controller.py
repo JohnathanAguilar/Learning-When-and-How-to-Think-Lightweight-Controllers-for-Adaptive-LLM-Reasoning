@@ -18,7 +18,7 @@ import threading
 import time
 from typing import Any
 
-from egpc.actions import Action, criteria_for
+from egpc.actions import BRANCH_GATE_CRITERIA, BRANCH_GATE_INSTRUCTIONS, Action, criteria_for
 from egpc.budget import Budget
 from egpc.controller.jev_client import JevClient
 from egpc.state import ReasoningState
@@ -78,18 +78,77 @@ def _retrieve(retriever, query: dict[str, str], domain: str, problem_id: str):
         return retriever.retrieve(query, domain, exclude_problem_ids={problem_id})
 
 
+GATE_MODES = {"memory": "branch", "random": "branch_random", "none": None}   # branch_gate.mode -> retriever mode
+
+
+def gate_cfg(ctrl_cfg: dict[str, Any] | None) -> dict[str, Any] | None:
+    """`controller.branch_gate` (method G): None when absent; validates the mode."""
+    g = (ctrl_cfg or {}).get("branch_gate")
+    if not g:
+        return None
+    if g.get("mode") not in GATE_MODES:
+        raise ValueError(f"controller.branch_gate.mode must be one of {sorted(GATE_MODES)}, got {g.get('mode')!r}")
+    return g
+
+
 def make_jev_policy(ctrl_cfg: dict[str, Any] | None = None, *, jev: Any = None, retriever: Any = None):
     """Build a Policy. `jev` (anything with an async `choose(state, criteria)`) overrides the shared client;
-    `retriever` (anything with `retrieve(query, domain, exclude_problem_ids)`) overrides the shared retriever."""
+    `retriever` (anything with `retrieve(query, domain, exclude_problem_ids)`) overrides the shared retriever.
+
+    Branch gate (`controller.branch_gate`, method G): when BRANCH is eligible, Jev first answers a separate
+    binary `branch_now` question (BRANCH / NO_BRANCH) whose view carries branch evidence only (paired
+    CONTINUE-vs-BRANCH outcomes from similar training states; mode `none` shows none, `random` shows random
+    paired states). BRANCH -> branch. NO_BRANCH or a gate error (predeclared fallback NO_BRANCH) -> the
+    unchanged B2 question over the other eligible actions, with no memory. Gate calls go to
+    state.branch_gate_log; a decision settled by the gate is logged in controller_log with called=False."""
     cfg = ctrl_cfg or {}
     jev_config = cfg.get("jev_config", "configs/jev.yaml")
     recent_chars = int(cfg.get("recent_chars", 1500))
     limit = int(cfg.get("max_concurrency", 8))
     mode = memory_mode(cfg)
+    gate = gate_cfg(cfg)
+    if mode and gate:
+        raise ValueError("controller.memory and controller.branch_gate are mutually exclusive")
+    gate_retrieval = GATE_MODES[gate["mode"]] if gate else None
     domain = cfg.get("domain")
-    if mode and not domain:
-        raise ValueError("controller.memory is set but controller.domain is not (the runner sets it from the dataset)")
-    retrieval_config = cfg.get("retrieval_config", "configs/retrieval.yaml")
+    if (mode or gate_retrieval) and not domain:
+        raise ValueError("retrieval is configured but controller.domain is not (the runner sets it from the dataset)")
+    retrieval_config = (gate or {}).get("retrieval_config") or cfg.get("retrieval_config", "configs/retrieval.yaml")
+
+    async def _memories(r_mode: str, state: ReasoningState, path_id: int, budget: Budget):
+        from egpc.memory.trajectory_builder import query_from_state
+
+        r = retriever or await asyncio.to_thread(get_retriever, r_mode, retrieval_config)
+        query = query_from_state(state, path_id, budget.remaining_for(path_id),
+                                 budget.max_path_tokens or budget.max_completion_tokens)
+        t0 = time.perf_counter()
+        hits = await asyncio.to_thread(_retrieve, r, query, domain, state.problem_id)
+        texts = [h.text for h in hits]
+        if hits and r_mode in ("branch", "branch_random") and hasattr(r, "branch_aggregate"):
+            texts.append(r.branch_aggregate(hits))
+        return texts, {"mode": r_mode, "domain": domain, "hits": [h.to_log() for h in hits],
+                       "chars": sum(len(m) for m in texts), "latency_s": round(time.perf_counter() - t0, 4)}
+
+    async def _ask(client, view, criteria, **kw):
+        async with _semaphore(jev_config, limit):
+            return await client.choose(view, criteria, **kw)
+
+    async def _branch_gate(client, state: ReasoningState, path_id: int, budget: Budget) -> bool:
+        memories, mem_log = None, None
+        if gate_retrieval:
+            memories, mem_log = await _memories(gate_retrieval, state, path_id, budget)
+        view = state.controller_view(path_id, budget.remaining_for(path_id), recent_chars=recent_chars,
+                                     memories=memories)
+        dec = await _ask(client, view, BRANCH_GATE_CRITERIA, question_name="branch_now",
+                         instructions=BRANCH_GATE_INSTRUCTIONS)
+        branch = dec.ok and dec.choice == "BRANCH"
+        state.branch_gate_log.append({
+            "path": path_id, "step": len(state.path(path_id).steps), "mode": gate["mode"], "choice": dec.choice,
+            "branch": branch, "confidence": dec.confidence, "probabilities": dec.probabilities, "model": dec.model,
+            "input_tokens": dec.input_tokens, "cost_usd": dec.cost_usd, "latency_s": round(dec.latency_s, 4),
+            "retries": dec.retries, "error": dec.error, "fallback": None if dec.ok else "NO_BRANCH",
+            "remaining_budget": view["remaining_budget_tokens"], **({"memory": mem_log} if mem_log else {})})
+        return branch
 
     async def policy(state: ReasoningState, path_id: int, budget: Budget, eligible: list[Action]) -> Action:
         entry: dict[str, Any] = {"path": path_id, "step": len(state.path(path_id).steps),
@@ -98,29 +157,29 @@ def make_jev_policy(ctrl_cfg: dict[str, Any] | None = None, *, jev: Any = None, 
             state.controller_log.append({**entry, "called": False, "choice": eligible[0].value})
             return eligible[0]
         client = jev or get_jev_client(jev_config)
+        if gate and Action.BRANCH in eligible:
+            if await _branch_gate(client, state, path_id, budget):
+                state.controller_log.append({**entry, "called": False, "choice": Action.BRANCH.value,
+                                             "branch_gate": "BRANCH"})
+                return Action.BRANCH
+            entry["branch_gate"] = "NO_BRANCH"
+            eligible = [a for a in eligible if a is not Action.BRANCH]
+            if len(eligible) == 1:
+                state.controller_log.append({**entry, "called": False, "choice": eligible[0].value})
+                return eligible[0]
         memories = None
         if mode:
-            from egpc.memory.trajectory_builder import query_from_state
-
-            r = retriever or await asyncio.to_thread(get_retriever, mode, retrieval_config)
-            query = query_from_state(state, path_id, budget.remaining_for(path_id),
-                                     budget.max_path_tokens or budget.max_completion_tokens)
-            t0 = time.perf_counter()
-            hits = await asyncio.to_thread(_retrieve, r, query, domain, state.problem_id)
-            memories = [h.text for h in hits]
-            entry["memory"] = {"mode": mode, "domain": domain, "hits": [h.to_log() for h in hits],
-                               "chars": sum(len(m) for m in memories),
-                               "latency_s": round(time.perf_counter() - t0, 4)}
+            memories, entry["memory"] = await _memories(mode, state, path_id, budget)
         view = state.controller_view(path_id, budget.remaining_for(path_id), recent_chars=recent_chars,
                                      memories=memories)
-        criteria = criteria_for(eligible)
-        async with _semaphore(jev_config, limit):
-            dec = await client.choose(view, criteria)
+        dec = await _ask(client, view, criteria_for(eligible))
         entry.update({"called": True, "choice": dec.choice, "confidence": dec.confidence,
                       "probabilities": dec.probabilities, "model": dec.model,
                       "input_tokens": dec.input_tokens, "cost_usd": dec.cost_usd,
                       "latency_s": round(dec.latency_s, 4), "retries": dec.retries, "error": dec.error,
                       "remaining_budget": view["remaining_budget_tokens"]})
+        if gate:
+            entry["eligible_main"] = [a.value for a in eligible]
         if not dec.ok:
             entry["fallback"] = Action.CONTINUE.value
             state.controller_log.append(entry)

@@ -3,6 +3,11 @@
   # 1. fix the prefixes first (write-once), then 2. run every eligible trial action from each of them
   python scripts/run_branch_trials.py select --transitions data/memory/transitions_math.jsonl --n 90
   python scripts/run_branch_trials.py run --prefixes data/memory/trial_prefixes_math.json
+  # extra CONTINUE-vs-BRANCH evidence on problems not used before (branch-gate method G)
+  python scripts/run_branch_trials.py select --transitions data/memory/transitions_math.jsonl --n 300 \
+      --exclude data/memory/trial_prefixes_math.json --out data/memory/trial_prefixes_math_cb.json
+  python scripts/run_branch_trials.py run --prefixes data/memory/trial_prefixes_math_cb.json \
+      --actions CONTINUE BRANCH --rollouts 2 --out data/memory/trials_math_cb.jsonl
 
 `run` appends one line per rollout to data/memory/trials_<domain>.jsonl (full run records go to
 trials_<domain>.records.jsonl for auditing) and skips (state_id, action, rollout) already present, so an
@@ -35,12 +40,14 @@ SEED = 20261126
 def cmd_select(args) -> int:
     records = [MemoryRecord.from_dict(r) for r in read_jsonl(Path(args.transitions))]
     domain = records[0].domain
-    chosen = select_prefixes(records, args.n, args.seed)
+    excl = {sid.split("/")[0] for f in args.exclude for sid in json.loads(Path(f).read_text())["state_ids"]}
+    chosen = select_prefixes(records, args.n, args.seed, exclude_problem_ids=excl)
     out = Path(args.out or MEMORY_DIR / f"trial_prefixes_{domain}.json")
     if out.exists():
         print(f"{out} exists; prefix selections are write-once", file=sys.stderr)
         return 1
     out.write_text(json.dumps({"domain": domain, "transitions": args.transitions, "seed": args.seed,
+                               "excluded_selections": args.exclude, "n_excluded_problems": len(excl),
                                "n": len(chosen), "state_ids": [r.state_id for r in chosen]}, indent=1))
     solved = sum(r.downstream_final_answer_correct for r in chosen)
     print(f"wrote {out}: {len(chosen)} prefixes ({solved} from solved problems)")
@@ -134,6 +141,7 @@ def main() -> int:
     s.add_argument("--n", type=int, required=True)
     s.add_argument("--seed", type=int, default=SEED)
     s.add_argument("--out", default=None)
+    s.add_argument("--exclude", nargs="*", default=[], help="earlier prefix selections whose problems to skip")
     r = sub.add_parser("run")
     r.add_argument("--prefixes", required=True)
     r.add_argument("--method", default="configs/methods/b2_jev_adaptive.yaml")

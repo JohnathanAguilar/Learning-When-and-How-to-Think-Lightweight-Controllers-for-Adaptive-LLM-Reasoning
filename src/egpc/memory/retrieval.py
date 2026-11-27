@@ -10,7 +10,9 @@ Two indexes over the read-only memory (data/memory/memory_v1.jsonl), built by sc
 Every mode retrieves k memories from the same domain, at most one per source problem, and renders each into
 at most `max_chars_per_memory` characters, so B3, M and random see the same retrieved-text budget.
 B3 shows a problem card (that problem's controller actions + outcome); M and random show a decision record
-(state, action taken, downstream outcome, paired trials). Snippets never include the memory's answer fields.
+(state, action taken, downstream outcome, paired trials). The branch gate (method G; modes `branch` /
+`branch_random`) retrieves only states with paired CONTINUE-vs-BRANCH trials and shows how each action did from
+that state. Snippets never include the memory's answer fields.
 """
 
 from __future__ import annotations
@@ -32,7 +34,8 @@ from egpc.utils.config import ROOT
 from egpc.utils.logging import read_jsonl
 from egpc.utils.seeding import example_seed
 
-MODES = ("question", "state", "random")
+MODES = ("question", "state", "random", "branch", "branch_random")
+BRANCH_MODES = ("branch", "branch_random")
 _ORDER = {"CONTINUE": 0, "BRANCH": 1, "BACKTRACK": 2, "ANSWER": 3}
 INDEX_FORMAT = "egpc-index-v1"
 
@@ -129,6 +132,34 @@ def render_record(r: MemoryRecord, max_chars: int) -> str:
     tail = (f"\nAction taken: {r.action_taken} → this path {_ok(r.downstream_path_correct)}, final answer "
             f"{_ok(r.downstream_final_answer_correct)}; {r.tokens_from_state} tokens after"
             + (f"\nPaired trials from this state: {trials}" if trials else ""))
+    head = f"Similar state (step {r.n_steps}, budget {bucket}, previous: {prev}): "
+    room = max(0, max_chars - len(head) - len(tail))
+    return (head + _clip(r.recent_trace, room, tail=True) + tail)[:max_chars]
+
+
+def has_branch_trials(r: MemoryRecord) -> bool:
+    acts = {t["action"] for t in r.counterfactual_trials if t.get("correct") is not None}
+    return {"CONTINUE", "BRANCH"} <= acts
+
+
+def branch_counts(r: MemoryRecord) -> dict[str, tuple[int, int, float]]:
+    """action -> (n solved, n rollouts, mean tokens) over this state's paired trials (CONTINUE / BRANCH only)."""
+    out = {}
+    for a in ("CONTINUE", "BRANCH"):
+        ts = [t for t in r.counterfactual_trials if t["action"] == a and t.get("correct") is not None]
+        if ts:
+            out[a] = (sum(bool(t["correct"]) for t in ts), len(ts),
+                      sum(t.get("tokens_from_state") or 0 for t in ts) / len(ts))
+    return out
+
+
+def render_branch_evidence(r: MemoryRecord, max_chars: int) -> str:
+    """Branch gate (G): a similar training state and how CONTINUE vs BRANCH from exactly that state turned out."""
+    prev = ", ".join(r.previous_actions[-6:]) or "none"
+    bucket = budget_bucket(r.remaining_budget_tokens, r.max_path_tokens)
+    c = branch_counts(r)
+    tail = "\nFrom this state: " + " | ".join(f"{a} solved {c[a][0]}/{c[a][1]} (avg {c[a][2]:,.0f} tok)"
+                                             for a in ("CONTINUE", "BRANCH") if a in c)
     head = f"Similar state (step {r.n_steps}, budget {bucket}, previous: {prev}): "
     room = max(0, max_chars - len(head) - len(tail))
     return (head + _clip(r.recent_trace, room, tail=True) + tail)[:max_chars]
@@ -238,6 +269,8 @@ class Retriever:
         self.one_per_problem = bool(cfg.get("one_per_problem", True))
         self.seed = int(cfg.get("random_seed", 0))
         self._cache: dict[str, np.ndarray] = {}
+        if mode in BRANCH_MODES:            # branch gate: only states with paired CONTINUE-vs-BRANCH trials
+            self._paired = np.array([has_branch_trials(index.records[s]) for s in index.s_ids], dtype=bool)
 
     def _vec(self, text: str) -> np.ndarray:
         if text not in self._cache:
@@ -252,7 +285,21 @@ class Retriever:
             return self._question(query, domain, excl)
         if self.mode == "state":
             return self._state(query, domain, excl)
+        if self.mode == "branch":
+            return self._state(query, domain, excl, only=self._paired, render=render_branch_evidence)
+        if self.mode == "branch_random":
+            return self._random_paired(query, domain, excl)
         return self._random(query, domain, excl)
+
+    def branch_aggregate(self, hits: list[Hit]) -> str:
+        """One summary line over the retrieved paired states (branch modes only)."""
+        tot = {a: [0, 0] for a in ("CONTINUE", "BRANCH")}
+        for h in hits:
+            for a, (ok, n, _) in branch_counts(self.index.records[h.id]).items():
+                tot[a][0] += ok
+                tot[a][1] += n
+        return (f"Across these {len(hits)} similar states: CONTINUE solved {tot['CONTINUE'][0]}/{tot['CONTINUE'][1]}, "
+                f"BRANCH solved {tot['BRANCH'][0]}/{tot['BRANCH'][1]}")
 
     def _question(self, query, domain, excl) -> list[Hit]:
         ix = self.index
@@ -262,11 +309,12 @@ class Retriever:
         return [Hit(ix.q_ids[i], ix.q_ids[i], float(scores[i]),
                     render_card(ix.by_problem[ix.q_ids[i]], self.max_chars)) for i in cand[:self.k]]
 
-    def _state(self, query, domain, excl) -> list[Hit]:
+    def _state(self, query, domain, excl, only=None, render=render_record) -> list[Hit]:
         ix = self.index
         q = ix.q_vecs @ self._vec(query["question"])
         scores = self.w_q * q[ix.s_qrow] + self.w_s * (ix.s_vecs @ self._vec(query["state"]))
-        cand = [i for i in np.flatnonzero(ix.s_domain == domain) if ix.s_problem[i] not in excl]
+        mask = ix.s_domain == domain if only is None else (ix.s_domain == domain) & only
+        cand = [i for i in np.flatnonzero(mask) if ix.s_problem[i] not in excl]
         cand.sort(key=lambda i: (-scores[i], ix.s_ids[i]))
         hits, seen = [], set()
         for i in cand:
@@ -275,7 +323,7 @@ class Retriever:
                 continue
             seen.add(pid)
             hits.append(Hit(ix.s_ids[i], pid, float(scores[i]),
-                            render_record(ix.records[ix.s_ids[i]], self.max_chars)))
+                            render(ix.records[ix.s_ids[i]], self.max_chars)))
             if len(hits) == self.k:
                 break
         return hits
@@ -289,6 +337,21 @@ class Retriever:
         for pid in rng.sample(pids, min(self.k, len(pids))):
             r = rng.choice(sorted(ix.by_problem[pid], key=lambda r: r.state_id))
             hits.append(Hit(r.state_id, pid, 0.0, render_record(r, self.max_chars)))
+        return hits
+
+
+    def _random_paired(self, query, domain, excl) -> list[Hit]:
+        """Shuffled branch evidence: k random same-domain paired states from distinct problems."""
+        ix = self.index
+        rng = random.Random(example_seed(self.seed, query["question"] + "\n" + query["state"]))
+        by_pid: dict[str, list[str]] = defaultdict(list)
+        for i in np.flatnonzero((ix.s_domain == domain) & self._paired):
+            if ix.s_problem[i] not in excl:
+                by_pid[ix.s_problem[i]].append(ix.s_ids[i])
+        hits = []
+        for pid in rng.sample(sorted(by_pid), min(self.k, len(by_pid))):
+            sid = rng.choice(sorted(by_pid[pid]))
+            hits.append(Hit(sid, pid, 0.0, render_branch_evidence(ix.records[sid], self.max_chars)))
         return hits
 
 

@@ -101,6 +101,9 @@ async def run_stepwise(problem: Problem, client: Any, method_cfg: dict[str, Any]
         "jev_latency_s": totals["jev_latency_s"],
         "retrieval_calls": totals["retrieval_calls"],
         "retrieval_latency_s": totals["retrieval_latency_s"],
+        "branch_gate_calls": totals["branch_gate_calls"],
+        "branch_gate_branches": totals["branch_gate_branches"],
+        "branch_gate_cost_usd": totals["branch_gate_cost_usd"],
         "jev_fallbacks": sum(1 for c in state.controller_log if c.get("fallback")),
         "controller_choices": dict(Counter(c["choice"] for c in state.controller_log if c.get("called")
                                            and not c.get("fallback"))),

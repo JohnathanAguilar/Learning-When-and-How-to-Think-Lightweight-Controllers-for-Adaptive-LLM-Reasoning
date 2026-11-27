@@ -25,6 +25,16 @@ ACTION_CRITERIA: dict[Action, str] = {
 
 ALL_ACTIONS: tuple[Action, ...] = tuple(Action)
 
+# Branch gate (method G): a separate binary Jev question asked only when BRANCH is eligible.
+BRANCH_GATE_CRITERIA: dict[str, str] = {
+    "BRANCH": "Start one additional independent reasoning path from this state now (extra compute; "
+              "the two paths' answers are compared at the end)",
+    "NO_BRANCH": "Keep a single reasoning path for now",
+}
+BRANCH_GATE_INSTRUCTIONS = ("Decide whether starting a second, independent reasoning path from this state now "
+                            "is likely to raise the chance of a correct final answer enough to justify its extra "
+                            "compute under the remaining budget.")
+
 
 def criteria_for(eligible: Iterable[Action | str]) -> dict[str, str]:
     """Criteria dict for the eligible actions only, in canonical order (masked actions are omitted)."""

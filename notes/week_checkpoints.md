@@ -572,3 +572,29 @@ Revised reading:
   records and Jev backtracks or answers more often.
 - Method note: single dev runs carry ±3-point noise; future adoption decisions should use paired reruns or
   ≥ 2 seeds per arm, and the reference arm must be rerun in the same session.
+
+## Branch gate G — experience used only for BRANCH (rule pre-registered 2026-11-27, before any G run)
+
+Motivation: M's memory-caused divergences were mostly CONTINUE → BRANCH/ANSWER switches. In G, Jev decides
+CONTINUE / BACKTRACK / ANSWER exactly as B2 (no memory). Only when BRANCH is eligible does Jev first answer a
+separate `branch_now` question (BRANCH / NO_BRANCH; Jev error → NO_BRANCH) shown k = 3 similar training states
+that have paired CONTINUE-vs-BRANCH trials, plus one aggregate line. On NO_BRANCH the B2 question runs without
+BRANCH. Code: `controller.branch_gate` in `jev_controller.py`, modes `branch` / `branch_random` in
+`retrieval.py`. Configs: `g_jev_branch_memory` (G), `g_jev_branch_nomem` (same two questions, no evidence) and
+`g_jev_branch_random` (random paired states), all equal to B2 apart from `controller.branch_gate`.
+
+Branch evidence (Pass 3): 600 new training prefixes on problems not used in Pass 2 (`trial_prefixes_*_cb.json`:
+MATH 300, of which 237 are from solved problems because only 63 failed problems were left; GPQA 150 / 75 solved;
+Game24 150 / 75 solved) × CONTINUE and BRANCH × 2 rollouts → `trials_*_cb.jsonl`, then merged into
+`memory_v2.jsonl` and `data/indexes/memory_v2_bge-small`. Before Pass 3 only 19/150 paired states had
+CONTINUE ≠ BRANCH; branch-loo on that data showed no signal (informative-state AUC 0.30–0.40, at or below random).
+
+**Pre-registered adoption rule for G.** Arms: B2 v2, G, G-nomem, G-random, each on math + math_dev2 + gpqa_dev +
+game24_dev with 2 seeds (base, base + 1), run sequentially in one session. G is adopted only if **all** of these hold:
+1. Its 3-domain mean (MATH pooled, GPQA, Game24; averaged over seeds) beats **both** B2 v2 and G-nomem by ≥ 1.5 points.
+2. A pooled seed-paired sign test vs G-nomem gives p < 0.10.
+3. No domain is more than 3 points below B2 v2.
+4. Mean tokens are ≤ +10% vs B2 v2.
+
+Also reported: share of problems branched, accuracy on branched problems, gate Jev cost, and fixed/broken
+attribution by whether the gate's choice differed.

@@ -1,0 +1,19 @@
+name: g_jev_branch_nomem
+method: stepwise
+policy: jev
+use_frozen_actions: true      # actions_frozen v2: CONTINUE / BRANCH / BACKTRACK (one_checkpoint) / ANSWER
+description: >-
+  G control: the same two-question structure (BRANCH / NO_BRANCH first, then B2 without BRANCH) with NO
+  evidence; isolates the effect of asking about branching separately from the effect of experience.
+controller:
+  jev_config: configs/jev.yaml
+  recent_chars: 1500          # tail of the labelled trace shown to Jev
+  memory: none                # the main CONTINUE/BACKTRACK/ANSWER question sees NO memory (as B2)
+  branch_gate:                # separate Jev BRANCH / NO_BRANCH question when BRANCH is eligible
+    mode: none
+  max_concurrency: 8
+budget:                       # shared setting for B2 / B3 / M / A2
+  max_completion_tokens: 6144
+  max_path_tokens: 4096       # each path gets B0b's budget
+executor:
+  max_tokens: 4096

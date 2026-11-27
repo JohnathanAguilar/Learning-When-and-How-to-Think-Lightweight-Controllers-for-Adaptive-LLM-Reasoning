@@ -68,6 +68,7 @@ class ReasoningState:
     controller_log: list[dict[str, Any]] = field(default_factory=list)   # one entry per controller decision
     jev_verify_log: list[dict[str, Any]] = field(default_factory=list)   # one entry per Jev VERIFY check
     backtrack_log: list[dict[str, Any]] = field(default_factory=list)    # one entry per BACKTRACK locator call
+    branch_gate_log: list[dict[str, Any]] = field(default_factory=list)  # one entry per branch-gate Jev call (G)
 
     def path(self, path_id: int) -> ReasoningPath:
         for p in self.paths:
@@ -114,7 +115,8 @@ class ReasoningState:
     def totals(self) -> dict[str, int]:
         prompt = sum(c["prompt_tokens"] for c in self.call_log)
         cached = sum(c["cached_tokens"] for c in self.call_log)
-        jev = [c for c in self.controller_log if c.get("called")] + self.jev_verify_log + self.backtrack_log
+        jev = ([c for c in self.controller_log if c.get("called")] + self.jev_verify_log + self.backtrack_log
+               + self.branch_gate_log)
         return {"n_calls": len(self.call_log),
                 "completion_tokens": sum(c["completion_tokens"] for c in self.call_log),
                 "prompt_tokens": prompt, "cached_prompt_tokens": cached,
@@ -123,9 +125,12 @@ class ReasoningState:
                 "jev_input_tokens": sum(c.get("input_tokens", 0) for c in jev),
                 "jev_cost_usd": sum(c.get("cost_usd", 0.0) for c in jev),
                 "jev_latency_s": round(sum(c.get("latency_s", 0.0) for c in jev), 4),
-                "retrieval_calls": sum("memory" in c for c in self.controller_log),
+                "retrieval_calls": sum("memory" in c for c in self.controller_log + self.branch_gate_log),
                 "retrieval_latency_s": round(sum(c["memory"]["latency_s"] for c in self.controller_log
-                                                 if "memory" in c), 4),
+                                                 + self.branch_gate_log if "memory" in c), 4),
+                "branch_gate_calls": len(self.branch_gate_log),
+                "branch_gate_branches": sum(bool(g.get("branch")) for g in self.branch_gate_log),
+                "branch_gate_cost_usd": sum(g.get("cost_usd", 0.0) for g in self.branch_gate_log),
                 "jev_verify_calls": len(self.jev_verify_log),
                 "jev_verify_cost_usd": sum(c.get("cost_usd", 0.0) for c in self.jev_verify_log),
                 "backtrack_jev_calls": len(self.backtrack_log),

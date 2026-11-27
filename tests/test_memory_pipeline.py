@@ -122,3 +122,12 @@ def test_frozen_v2_enables_one_checkpoint_backtrack():
     assert m["frozen_actions"]["version"] == "2026-11-26-v2"
     assert m["budget"]["enabled_actions"] == ["CONTINUE", "BRANCH", "BACKTRACK", "ANSWER"]
     assert m["actions"]["backtrack_mode"] == "one_checkpoint" and m["budget"]["max_backtracks_per_path"] == 1
+
+
+def test_select_prefixes_excludes_earlier_problems():
+    recs = [MemoryRecord(record_id=f"p{i}/p0/d0/s1", state_id=f"p{i}/p0/d0/s1", problem_id=f"p{i}", domain="math",
+                         n_steps=1, previous_actions=["CONTINUE"], action_taken="CONTINUE",
+                         eligible=["CONTINUE", "BRANCH", "ANSWER"], downstream_final_answer_correct=i % 2 == 0)
+            for i in range(10)]
+    chosen = select_prefixes(recs, 10, 0, exclude_problem_ids={"p0", "p1", "p2"})
+    assert len(chosen) == 7 and not {"p0", "p1", "p2"} & {r.problem_id for r in chosen}

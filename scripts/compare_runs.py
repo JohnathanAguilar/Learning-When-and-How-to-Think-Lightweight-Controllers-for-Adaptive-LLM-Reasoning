@@ -2,7 +2,9 @@
 
   python scripts/compare_runs.py --spec compare.json [--pairs M:B2v2 M:B3 M:Rand] [--out results/logs/x.md]
 
-spec = {"methods": {label: {dataset_key: run_dir, ...}, ...}, "order": [labels...]}.
+spec = {"methods": {label: {dataset_key: run_dir | [run_dir, ...], ...}, ...}, "order": [labels...]}.
+A list holds repeat runs (seeds) of the same arm: accuracies are averaged over them, and paired comparisons
+pair run i of A with run i of B (cycling the shorter list).
 Columns: accuracy per dev set, MATH pooled (math + math_dev2), 3-domain mean (MATH pooled, GPQA, Game24; only
 when all are present), mean completion tokens per problem over every problem run, Jev calls/cost and Jev input
 tokens per call, retrieval latency per call, and the share of Jev decisions that chose each non-CONTINUE action.
@@ -28,6 +30,10 @@ def load(run: str) -> dict[str, dict]:
     return {r["id"]: r for r in read_jsonl(ROOT / run / "predictions.jsonl")}
 
 
+def runs(v) -> list[str]:
+    return v if isinstance(v, list) else [v]
+
+
 def sign_p(fixed: int, broken: int) -> float:
     n, k = fixed + broken, min(fixed, broken)
     if n == 0:
@@ -47,16 +53,22 @@ def main() -> int:
     args = ap.parse_args()
     spec = json.loads(Path(args.spec).read_text())
     order = spec.get("order") or list(spec["methods"])
-    preds = {m: {d: load(r) for d, r in spec["methods"][m].items()} for m in order}
+    seeds = {m: {d: [load(r) for r in runs(v)] for d, v in spec["methods"][m].items()} for m in order}
+    # pooled view: every problem record of every seed (equal-size seeds -> mean accuracy over seeds)
+    preds = {m: {d: {f"{i}:{pid}": r for i, P in enumerate(Ps) for pid, r in P.items()} for d, Ps in by.items()}
+             for m, by in seeds.items()}
     out = []
 
     head = ["Method"] + [f"{NAMES[d]}" for d in DEV] + ["MATH pooled", "3-domain mean", "mean tok", "Jev $/problem",
-                                                         "Jev in-tok/call", "retr s/call", "BRANCH", "BACKTRACK", "ANSWER"]
+                                                         "Jev in-tok/call", "retr s/call", "BRANCH", "BACKTRACK", "ANSWER",
+                                                         "branched probs", "acc | branched"]
     out += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for m in order:
         P = preds[m]
         acc = {d: sum(r["correct"] for r in P[d].values()) / len(P[d]) for d in P}
-        cells = [m] + [pct(acc.get(d)) + (f" ({len(P[d])})" if d in P else "") for d in DEV]
+        cells = [m] + [pct(acc.get(d)) + (f" ({len(P[d]) // len(seeds[m][d])}×{len(seeds[m][d])})"
+                                          if d in P and len(seeds[m][d]) > 1 else f" ({len(P[d])})" if d in P else "")
+                       for d in DEV]
         pooled = None
         if "math" in P and "math_dev2" in P:
             rs = list(P["math"].values()) + list(P["math_dev2"].values())
@@ -75,8 +87,11 @@ def main() -> int:
                   f"{sum(r.get('jev_input_tokens', 0) for r in allr) / jc:,.0f}" if jc else "—",
                   f"{sum(r.get('retrieval_latency_s', 0) for r in allr) / rc:.3f}" if rc else "—"]
         cells += [pct(ch[a] / nch) if nch else "—" for a in ("BRANCH", "BACKTRACK", "ANSWER")]
+        br = [r for r in allr if (r.get("n_paths") or 1) > 1]
+        cells += [pct(len(br) / len(allr)), pct(sum(r["correct"] for r in br) / len(br)) if br else "—"]
         out.append("| " + " | ".join(cells) + " |")
-    out.append("\nBRANCH / BACKTRACK / ANSWER = share of Jev-called decisions that chose that action.")
+    out.append("\nBRANCH / BACKTRACK / ANSWER = share of Jev main-question decisions that chose that action "
+               "(branch-gate BRANCH decisions are not main-question choices; see 'branched probs').")
 
     if args.pairs:
         out += ["", "### Paired per-problem comparisons (fixed = right only in A, broken = right only in B)", "",
@@ -88,10 +103,13 @@ def main() -> int:
                 if d not in preds[a] or d not in preds[b]:
                     cells.append("—")
                     continue
-                pa, pb = preds[a][d], preds[b][d]
-                common = sorted(set(pa) & set(pb))
-                f = sum(pa[i]["correct"] and not pb[i]["correct"] for i in common)
-                k = sum(pb[i]["correct"] and not pa[i]["correct"] for i in common)
+                A, B_ = seeds[a][d], seeds[b][d]
+                f = k = 0
+                for i in range(max(len(A), len(B_))):
+                    pa, pb = A[i % len(A)], B_[i % len(B_)]
+                    common = sorted(set(pa) & set(pb))
+                    f += sum(pa[j]["correct"] and not pb[j]["correct"] for j in common)
+                    k += sum(pb[j]["correct"] and not pa[j]["correct"] for j in common)
                 F, B = F + f, B + k
                 cells.append(f"+{f} / −{k}")
             cells += [f"+{F} / −{B} (net {F - B:+d})", f"{sign_p(F, B):.2f}"]

@@ -52,7 +52,8 @@ def test_serialization_round_trip():
                              "jev_calls": 0, "jev_input_tokens": 0, "jev_cost_usd": 0, "jev_latency_s": 0,
                              "jev_verify_calls": 0, "jev_verify_cost_usd": 0,
                              "backtrack_jev_calls": 0, "backtrack_jev_cost_usd": 0,
-                             "discarded_completion_tokens": 0, "retrieval_calls": 0, "retrieval_latency_s": 0}
+                             "discarded_completion_tokens": 0, "retrieval_calls": 0, "retrieval_latency_s": 0,
+                             "branch_gate_calls": 0, "branch_gate_branches": 0, "branch_gate_cost_usd": 0}
 
 
 def test_controller_view_shape():
