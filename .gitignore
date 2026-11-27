@@ -11,6 +11,7 @@ data/indexes/*
 !data/indexes/*/
 results/runs/*
 results/rl/*
+results/rl
 results/logs/*
 !**/.gitkeep
 !data/splits/*.json
