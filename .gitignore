@@ -10,6 +10,7 @@ data/indexes/*
 !data/indexes/.gitkeep
 !data/indexes/*/
 results/runs/*
+results/rl/*
 results/logs/*
 !**/.gitkeep
 !data/splits/*.json

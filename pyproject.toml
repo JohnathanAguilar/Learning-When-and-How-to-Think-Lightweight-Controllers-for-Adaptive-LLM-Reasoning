@@ -11,6 +11,8 @@ dependencies = ["openai>=1.40", "datasets>=2.20", "pyyaml>=6.0", "httpx>=0.27", 
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+# RL controller (src/egpc/rl): Qwen3-1.7B + LoRA trained in the main env, same GPU as the vLLM executor
+rl = ["torch>=2.4", "transformers>=4.51", "peft>=0.13", "accelerate>=1.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

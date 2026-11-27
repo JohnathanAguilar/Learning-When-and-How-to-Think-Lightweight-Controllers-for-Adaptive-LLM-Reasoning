@@ -234,13 +234,27 @@ async def locate_error(state: ReasoningState, path_id: int, cfg: dict[str, Any])
             "fallback_reason": "jev_error" if results and not any(r.ok for r in results) else "none_flagged"}
 
 
+def backtrack_candidates(path) -> list[int]:
+    """Checkpoints a checkpoint-aware BACKTRACK may roll back to: [min_checkpoint, latest own step]."""
+    return list(range(min_checkpoint(path), one_checkpoint_target(path) + 1))
+
+
+def branch_candidates(path) -> list[int]:
+    """Checkpoints a checkpoint-aware BRANCH may fork from: 1..current (0 = restart is left to B1)."""
+    return list(range(1, len(path.steps) + 1))
+
+
 async def backtrack_path(client: Any, state: ReasoningState, path_id: int, budget: Budget, seed: int,
-                         cfg: dict[str, Any]) -> dict[str, Any]:
-    """Roll back to a checkpoint; the executor then regenerates from the kept prefix (new seed salt)."""
+                         cfg: dict[str, Any], checkpoint: int | None = None) -> dict[str, Any]:
+    """Roll back to a checkpoint; the executor then regenerates from the kept prefix (new seed salt).
+    `backtrack_mode: policy` takes the controller's `checkpoint` (falls back to one_checkpoint when None)."""
     path = state.path(path_id)
-    mode = cfg.get("backtrack_mode", "one_checkpoint")            # one_checkpoint | targeted
+    mode = cfg.get("backtrack_mode", "one_checkpoint")            # one_checkpoint | targeted | policy
     regen = cfg.get("backtrack_regen", "resample")                 # resample | steer
-    if mode == "one_checkpoint":
+    if mode == "policy" and checkpoint is not None:
+        hi = one_checkpoint_target(path)
+        loc = {"source": "policy", "target_k": min(int(checkpoint), hi), "p_correct": []}
+    elif mode in ("one_checkpoint", "policy"):
         loc = {"source": "one_checkpoint", "target_k": one_checkpoint_target(path), "p_correct": []}
     elif mode == "targeted":
         loc = await locate_error(state, path_id, cfg)
@@ -264,9 +278,13 @@ async def backtrack_path(client: Any, state: ReasoningState, path_id: int, budge
     return meta
 
 
-def branch_path(state: ReasoningState, path_id: int, budget: Budget, cfg: dict[str, Any]) -> int:
-    """Fork an alternative continuation from the current checkpoint; returns the new path id."""
+def branch_path(state: ReasoningState, path_id: int, budget: Budget, cfg: dict[str, Any],
+                checkpoint: int | None = None) -> int:
+    """Fork an alternative continuation from the current checkpoint; returns the new path id.
+    `branch_point: policy` forks from the controller's `checkpoint` instead (clamped to 1..current)."""
     k = len(state.path(path_id).steps)
+    if cfg.get("branch_point", "current") == "policy" and checkpoint is not None:
+        k = max(1, min(int(checkpoint), k))
     new = state.fork(path_id, k)
     budget.forks_used += 1
     if cfg.get("branch_mode", "resample") == "steer":

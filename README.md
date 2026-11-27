@@ -35,6 +35,43 @@ python scripts/check_jev_access.py --states qwen     # states from Qwen continua
 
 Model is pinned in `configs/jev.yaml` (`jev-1.14.0`). Latest result and findings: `notes/week_checkpoints.md`.
 
+## RL controller (revised direction, 2026-11-27)
+
+`revised_grpo_adaptive_reasoning_direction.md`: replace Jev with Qwen3-1.7B (thinking off, LoRA) trained by
+multi-turn GRPO. Executor, frozen v2 actions, budgets, masks and answer selector are unchanged. The memory arms
+(old B3 / M) are archived as a negative ablation. The new IDs live in `configs/methods/rl/` (`rl_` prefix, since the
+doc's B3 / M are not the old memory B3 / M).
+
+```bash
+uv pip install -e '.[dev,rl]'                                   # main env: + torch / transformers / peft
+scripts/serve_vllm.sh                                           # gpu_memory_utilization 0.55: controller shares the GPU
+python scripts/rl/make_rl_splits.py                             # write-once train / cal / fresh held-out manifests
+python scripts/rl/audit_interventions.py memory                 # P1: B2 v2 decision audit (memory_v1)
+python scripts/rl/paired_trials.py --per-dataset 30 --rollouts 4   # P1: paired CONTINUE/BRANCH/BACKTRACK rollouts (Jev)
+scripts/rl/run_dev_suite.sh configs/methods/rl/rl_b4_prompted.yaml dev   # B4 prompted controller on the dev sets
+python scripts/rl/train_linucb.py --per-dataset 150             # B3 LinUCB; eval: run_dev_suite.sh rl_b3_linucb.yaml dev --set controller.state=<npz>
+python scripts/rl/train_grpo.py --mode multi                    # M (multi-turn GRPO); --mode single = B6
+scripts/rl/run_dev_suite.sh configs/methods/rl/rl_m_grpo_multi.yaml m --set controller.adapter=results/rl/<run>/adapter_final
+python scripts/rl/compare_rl.py --spec <spec.json> --ref "B4 prompted" --out <md> --plot <png>
+```
+
+| Module | Role |
+|---|---|
+| `src/egpc/rl/prompt.py` | controller prompt (Jev's view + status lines); fixed action digits 1–5, checkpoint letters A–H |
+| `src/egpc/rl/policy.py` | `HFController` (Qwen3 + LoRA), masked single-token action / checkpoint heads, `AsyncBatchScorer`, `LearnedPolicy` |
+| `src/egpc/rl/reward.py` | `R = 1[correct] − λ·C/B` (C = executor completion tokens incl. selector); `gated` variant |
+| `src/egpc/rl/rollout.py` | G episodes per question through `run_stepwise` |
+| `src/egpc/rl/grpo.py` | group advantages, documented clipped multi-turn objective, exact masked KL |
+| `src/egpc/rl/trainer.py` | multi-turn (M) and single-intervention (B6) loops, metrics |
+| `src/egpc/rl/bandit.py` | LinUCB (matched Meta-Reasoner-inspired baseline) |
+| `configs/actions_frozen_ckpt.yaml` | v2 + controller-chosen BACKTRACK/BRANCH checkpoints (`use_frozen_actions: ckpt`) |
+| `configs/rl_train.yaml` | GRPO / LinUCB hyperparameters |
+
+Splits (`scripts/rl/make_rl_splits.py`): `math_rl_train` 800 / `math_rl_cal` 100 (MATH train minus dev),
+`game24_rl_train` 300 / `game24_rl_cal` 50 (24.csv rows outside dev/test/held-out), and fresh held-out tests
+`math_heldout` 500 (MATH test minus MATH-500) and `game24_heldout` 100 (rows 1100–1199, harder than 900–999).
+GPQA Diamond / MATH-500 / Game24 900–999 stay as SEEN secondary sets.
+
 ## Project Structure
 
 ```

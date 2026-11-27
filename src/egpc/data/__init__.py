@@ -14,6 +14,9 @@ def load_problems(dcfg: dict[str, Any], cache_dir: str = "data/raw") -> list[Pro
     if kind == "math_train":
         from egpc.data.math_dataset import load_math_train
         return load_math_train(cache_dir=cache_dir)
+    if kind == "math_test":
+        from egpc.data.math_dataset import load_math_test_heldout
+        return load_math_test_heldout(cache_dir=cache_dir)
     if kind == "math500":
         from egpc.data.math_dataset import load_math500
         return load_math500(cache_dir=cache_dir)

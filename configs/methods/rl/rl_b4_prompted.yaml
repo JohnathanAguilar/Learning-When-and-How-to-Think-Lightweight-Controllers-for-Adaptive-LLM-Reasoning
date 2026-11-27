@@ -1,0 +1,19 @@
+name: rl_b4_prompted
+method: stepwise
+policy: learned
+description: >-
+  B4: prompted open-weight controller. Qwen3-1.7B (thinking disabled, no adapter) scores the eligible actions
+  as masked single-token choices and picks greedily. Same view, masks, executor and budget as B2 v2. Also the
+  initialization (pi_ref) of every GRPO controller.
+controller:
+  model: Qwen/Qwen3-1.7B
+  adapter: null
+  mode: greedy
+  recent_chars: 1500
+  max_batch: 16
+use_frozen_actions: true      # actions_frozen v2: CONTINUE / BRANCH / BACKTRACK (one_checkpoint) / ANSWER
+budget:                       # = B2 v2 (b2_jev_adaptive)
+  max_completion_tokens: 6144
+  max_path_tokens: 4096
+executor:
+  max_tokens: 4096

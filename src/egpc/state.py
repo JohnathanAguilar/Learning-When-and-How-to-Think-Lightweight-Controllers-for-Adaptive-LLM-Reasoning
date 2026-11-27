@@ -114,11 +114,16 @@ class ReasoningState:
     def totals(self) -> dict[str, int]:
         prompt = sum(c["prompt_tokens"] for c in self.call_log)
         cached = sum(c["cached_tokens"] for c in self.call_log)
-        jev = [c for c in self.controller_log if c.get("called")] + self.jev_verify_log + self.backtrack_log
+        called = [c for c in self.controller_log if c.get("called")]
+        jev = [c for c in called if c.get("controller", "jev") == "jev"] + self.jev_verify_log + self.backtrack_log
+        local = [c for c in called if c.get("controller", "jev") != "jev"]   # learned / bandit controllers
         return {"n_calls": len(self.call_log),
                 "completion_tokens": sum(c["completion_tokens"] for c in self.call_log),
                 "prompt_tokens": prompt, "cached_prompt_tokens": cached,
                 "uncached_prompt_tokens": prompt - cached,
+                "controller_calls": len(local),
+                "controller_input_tokens": sum(c.get("input_tokens", 0) for c in local),
+                "controller_latency_s": round(sum(c.get("latency_s", 0.0) for c in local), 4),
                 "jev_calls": len(jev),
                 "jev_input_tokens": sum(c.get("input_tokens", 0) for c in jev),
                 "jev_cost_usd": sum(c.get("cost_usd", 0.0) for c in jev),

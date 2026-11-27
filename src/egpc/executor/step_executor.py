@@ -9,7 +9,8 @@ or forked from. All paths of a problem are driven concurrently and share one Bud
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any, Awaitable, Callable, Union
 
 from egpc.actions import Action
 from egpc.actions_exec import answer_path, backtrack_path, branch_path, verify_step
@@ -18,7 +19,23 @@ from egpc.executor.calls import ExecutorError, log_call, prompt_sha1  # noqa: F4
 from egpc.state import ReasoningState, Step
 from egpc.utils.seeding import example_seed
 
-Policy = Callable[[ReasoningState, int, Budget, list[Action]], Awaitable[Action]]
+
+
+@dataclass(frozen=True)
+class Decision:
+    """A policy choice with an optional checkpoint (checkpoint-aware BACKTRACK / BRANCH). A policy may return
+    a bare Action (checkpoint=None: the frozen v2 locations) or a Decision."""
+    action: Action
+    checkpoint: int | None = None
+
+
+Policy = Callable[[ReasoningState, int, Budget, list[Action]], Awaitable[Union[Action, Decision]]]
+
+
+def unpack(choice: Action | Decision) -> tuple[Action, int | None]:
+    if isinstance(choice, Decision):
+        return choice.action, choice.checkpoint
+    return Action(choice), None
 
 
 # ------------------------------------------------------------------ policies
@@ -50,6 +67,12 @@ def make_policy(method_cfg: dict[str, Any]) -> Policy:
     if name == "jev":
         from egpc.controller.jev_controller import make_jev_policy   # lazy: offline runs need no key
         return make_jev_policy(method_cfg.get("controller"))
+    if name == "learned":
+        from egpc.rl.policy import make_learned_policy               # lazy: needs torch/transformers
+        return make_learned_policy(method_cfg.get("controller"), method_cfg)
+    if name == "linucb":
+        from egpc.rl.bandit import make_linucb_policy
+        return make_linucb_policy(method_cfg.get("controller"), method_cfg)
     raise ValueError(f"unknown policy {name!r}")
 
 
@@ -124,6 +147,7 @@ class StepExecutor:
                 await answer_path(self.client, state, path_id, budget, seed, self.cfg, forced=True, reason=reason)
                 return
             eligible = eligible_actions(state, path_id, budget)
+            checkpoint = None
             if not path.steps or force_continue:
                 action = Action.CONTINUE
                 source = "first_step" if not path.steps else (force_continue if isinstance(force_continue, str)
@@ -132,25 +156,30 @@ class StepExecutor:
             elif budget.decisions_left(path_id) == 0:
                 action, source = Action.CONTINUE, "decision_cap"
             else:
-                action, source = await policy(state, path_id, budget, eligible), "policy"
+                action, checkpoint = unpack(await policy(state, path_id, budget, eligible))
+                source = "policy"
                 budget.decisions[path_id] += 1
                 if action not in eligible:                           # predeclared fallback (plan §2.4)
                     state.log_action(path_id, action.value, source="policy", ineligible=True,
                                      eligible=[a.value for a in eligible], fallback="CONTINUE")
                     action, source = Action.CONTINUE, "ineligible_fallback"
             if action is Action.BACKTRACK:
-                meta = await backtrack_path(self.client, state, path_id, budget, seed, self.cfg)
+                meta = await backtrack_path(self.client, state, path_id, budget, seed, self.cfg,
+                                            checkpoint=checkpoint)
                 state.log_action(path_id, action.value, source=source, at_step=meta["from_steps"],
                                  rollback_to=meta["rollback_k"], locator=meta["source"])
                 force_continue = "post_backtrack"                     # the backtrack decision covers this point
                 continue
-            state.log_action(path_id, action.value, source=source)
+            if action is Action.BRANCH and checkpoint is not None:
+                state.log_action(path_id, action.value, source=source, fork_at=checkpoint)
+            else:
+                state.log_action(path_id, action.value, source=source)
             if action is Action.CONTINUE:
                 await self.generate_step(state, path_id, budget, seed)
             elif action is Action.VERIFY:
                 await verify_step(self.client, state, path_id, budget, seed, self.cfg)
             elif action is Action.BRANCH:
-                spawn(branch_path(state, path_id, budget, self.cfg))
+                spawn(branch_path(state, path_id, budget, self.cfg, checkpoint=checkpoint))
                 force_continue = True                                # the branch decision covers this point
             elif action is Action.ANSWER:
                 await answer_path(self.client, state, path_id, budget, seed, self.cfg, forced=False)

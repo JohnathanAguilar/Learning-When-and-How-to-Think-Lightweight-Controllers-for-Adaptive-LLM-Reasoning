@@ -168,7 +168,7 @@ class ChoiceGrader:
 def grader_for(kind: str):
     if kind in ("gsm8k", "aime2024"):
         return GSM8KGrader()
-    if kind in ("math_train", "math500"):
+    if kind in ("math_train", "math500", "math_test"):
         return MathGrader()
     if kind == "game24":
         return Game24Grader()

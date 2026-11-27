@@ -1,0 +1,18 @@
+name: rl_m_ckpt
+method: stepwise
+policy: learned
+description: >-
+  M-ckpt: multi-turn GRPO controller that also chooses WHERE to BACKTRACK / BRANCH (second masked head over
+  the latest <= 8 eligible checkpoints). Compare with rl_a4_fixed_ckpt (same training, v2 fixed locations).
+use_frozen_actions: ckpt      # configs/actions_frozen_ckpt.yaml
+controller:
+  model: Qwen/Qwen3-1.7B
+  adapter: null
+  mode: greedy
+  recent_chars: 1500
+  max_batch: 16
+budget:
+  max_completion_tokens: 6144
+  max_path_tokens: 4096
+executor:
+  max_tokens: 4096

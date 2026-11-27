@@ -1,0 +1,17 @@
+name: rl_b3_linucb
+method: stepwise
+policy: linucb
+description: >-
+  B3 (RL numbering): matched contextual bandit, LinUCB, Meta-Reasoner-inspired (not a reproduction). Trained by
+  scripts/rl/train_linucb.py; evaluated frozen with eval_alpha (default 0 = greedy). Set controller.state.
+controller:
+  state: null                 # results/rl/<run>/linucb_final.npz  (--set controller.state=...)
+  eval_alpha: 0.0
+  proj_dim: 32
+  retrieval_config: configs/retrieval.yaml   # encoder (bge-small, CPU) only; no memory is retrieved
+use_frozen_actions: true      # actions_frozen v2: CONTINUE / BRANCH / BACKTRACK (one_checkpoint) / ANSWER
+budget:                       # = B2 v2 (b2_jev_adaptive)
+  max_completion_tokens: 6144
+  max_path_tokens: 4096
+executor:
+  max_tokens: 4096

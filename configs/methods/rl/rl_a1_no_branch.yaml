@@ -1,0 +1,18 @@
+name: rl_a1_no_branch
+method: stepwise
+policy: learned
+description: >-
+  A1: M with BRANCH masked at evaluation (reliance on branching). Evaluation-time masking via ablate_actions; for the retrained variant train with the same key.
+ablate_actions: [BRANCH]
+controller:
+  model: Qwen/Qwen3-1.7B
+  adapter: null
+  mode: greedy
+  recent_chars: 1500
+  max_batch: 16
+use_frozen_actions: true      # actions_frozen v2: CONTINUE / BRANCH / BACKTRACK (one_checkpoint) / ANSWER
+budget:                       # = B2 v2 (b2_jev_adaptive)
+  max_completion_tokens: 6144
+  max_path_tokens: 4096
+executor:
+  max_tokens: 4096

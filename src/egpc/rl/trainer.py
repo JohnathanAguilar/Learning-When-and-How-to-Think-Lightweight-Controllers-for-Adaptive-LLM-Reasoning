@@ -1,0 +1,357 @@
+"""GRPO training loops for the controller: multi-turn (M, primary) and single-intervention (B6, pilot/baseline).
+
+Each iteration: (1) collect rollouts with the current adapter in eval mode (old log-probs recorded at decision
+time), (2) build group-relative advantages, (3) `epochs` full-batch updates: the gradient of the documented
+objective (src/egpc/rl/grpo.py) is accumulated over minibatches and one AdamW step is taken per epoch, so the
+first epoch is exactly on-policy (rho = 1) and later epochs exercise the clip. Only the controller's option
+logits receive gradients; the executor is a frozen remote server.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+import json
+import math
+import random
+import time
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from egpc.actions import Action
+from egpc.rl.grpo import DecisionSample, build_samples, clipped_objective, exact_kl, masked_log_softmax
+from egpc.rl.policy import AsyncBatchScorer, LearnedPolicy, uses_checkpoint_head
+from egpc.rl.rollout import Episode, collect_groups, episode_seed, run_episode
+
+
+# ------------------------------------------------------------------ update step
+
+def _head_batch(controller, heads, *, grad: bool, reference: bool, temperature: float):
+    import torch
+
+    logits = controller.head_logits([h.prompt_ids for h in heads], heads[0].option_ids, grad=grad,
+                                    reference=reference)
+    mask = torch.tensor([h.mask for h in heads], device=logits.device)
+    return masked_log_softmax(logits, mask, temperature), mask
+
+
+def reference_logps(controller, samples: list[DecisionSample], temperature: float, mb: int) -> dict[str, float]:
+    """Before any update: cache pi_ref log-probs per head (fixed) and RE-SCORE the old log-probs with the current
+    (not yet updated) policy using exactly the training minibatches. bf16 + a different batch/padding layout at
+    rollout time shifts log-probs slightly; re-scoring makes epoch 0 exactly on-policy (rho == 1). The
+    rollout-vs-trainer gap is returned as a diagnostic (behaviour/target mismatch)."""
+    import torch
+
+    gaps = []
+    for i in range(0, len(samples), mb):
+        chunk = samples[i:i + mb]
+        heads = [("action", [s.action for s in chunk], chunk)]
+        ck = [s for s in chunk if s.ckpt is not None]
+        if ck:
+            heads.append(("ckpt", [s.ckpt for s in ck], ck))
+        for name, hs, owners in heads:
+            logq, _ = _head_batch(controller, hs, grad=False, reference=True, temperature=temperature)
+            logp, _ = _head_batch(controller, hs, grad=False, reference=False, temperature=temperature)
+            idx = torch.tensor([h.choice for h in hs], device=logp.device)
+            cur = logp.gather(1, idx[:, None]).squeeze(1).cpu().tolist()
+            for s, h, row, lp in zip(owners, hs, logq.cpu(), cur):
+                s.meta["_ref_a" if name == "action" else "_ref_c"] = row
+                gaps.append(abs(lp - h.old_logp))
+                s.meta.setdefault("rollout_logp", {})[name] = h.old_logp
+                h.old_logp = lp
+    return {"rollout_logp_gap_mean": sum(gaps) / max(1, len(gaps)), "rollout_logp_gap_max": max(gaps, default=0.0)}
+
+
+def minibatch_loss(controller, chunk: list[DecisionSample], cfg: dict[str, Any]):
+    import torch
+
+    tau = float(cfg.get("temperature", 1.0))
+    logp_a, mask_a = _head_batch(controller, [s.action for s in chunk], grad=True, reference=False, temperature=tau)
+    dev = logp_a.device
+    idx = torch.tensor([s.action.choice for s in chunk], device=dev)
+    new = logp_a.gather(1, idx[:, None]).squeeze(1)
+    ref_a = torch.stack([s.meta["_ref_a"] for s in chunk]).to(dev)
+    kl = exact_kl(logp_a, ref_a, mask_a)
+    ck_pos = [i for i, s in enumerate(chunk) if s.ckpt is not None]
+    if ck_pos:
+        ck = [chunk[i] for i in ck_pos]
+        logp_c, mask_c = _head_batch(controller, [s.ckpt for s in ck], grad=True, reference=False, temperature=tau)
+        cidx = torch.tensor([s.ckpt.choice for s in ck], device=dev)
+        add_lp = torch.zeros_like(new).index_add(0, torch.tensor(ck_pos, device=dev),
+                                                 logp_c.gather(1, cidx[:, None]).squeeze(1))
+        ref_c = torch.stack([s.meta["_ref_c"] for s in ck]).to(dev)
+        add_kl = torch.zeros_like(kl).index_add(0, torch.tensor(ck_pos, device=dev), exact_kl(logp_c, ref_c, mask_c))
+        new, kl = new + add_lp, kl + add_kl
+    old = torch.tensor([s.old_logp for s in chunk], device=dev)
+    adv = torch.tensor([s.advantage for s in chunk], device=dev)
+    w = torch.tensor([s.weight for s in chunk], device=dev)
+    return clipped_objective(new, old, adv, w, kl, clip_eps=float(cfg.get("clip_eps", 0.2)),
+                             beta=float(cfg.get("beta", 0.02)))
+
+
+def update(controller, optimizer, samples: list[DecisionSample], cfg: dict[str, Any]) -> list[dict[str, float]]:
+    import torch
+
+    if not samples:
+        return []
+    mb = int(cfg.get("minibatch", 8))
+    controller.model.eval()                       # no dropout: rho is exactly 1 on the first epoch
+    with controller.lock:
+        gap = reference_logps(controller, samples, float(cfg.get("temperature", 1.0)), mb)
+        out = []
+        params = [p for p in controller.model.parameters() if p.requires_grad]
+        for epoch in range(int(cfg.get("epochs", 1))):
+            optimizer.zero_grad(set_to_none=True)
+            agg: Counter = Counter()
+            n = 0
+            for i in range(0, len(samples), mb):
+                loss, st = minibatch_loss(controller, samples[i:i + mb], cfg)
+                loss.backward()
+                agg["loss"] += loss.item()
+                for k, v in st.items():
+                    agg[k] += v
+                n += 1
+            gn = torch.nn.utils.clip_grad_norm_(params, float(cfg.get("max_grad_norm", 1.0)))
+            optimizer.step()
+            out.append({"epoch": epoch, "loss": agg["loss"], "grad_norm": float(gn), **(gap if epoch == 0 else {}),
+                        **{k: agg[k] / n for k in ("ratio_mean", "clip_frac", "kl_mean")},
+                        "ratio_max": agg["ratio_max"] / n})
+    for s in samples:
+        s.meta.pop("_ref_a", None)
+        s.meta.pop("_ref_c", None)
+    return out
+
+
+# ------------------------------------------------------------------ metrics
+
+def rollout_metrics(groups: list[list[Episode]]) -> dict[str, Any]:
+    eps = [e for g in groups for e in g]
+    acts = Counter(d.meta.get("action") for e in eps for d in e.decisions)
+    n_dec = sum(acts.values())
+    ent = [d.meta["entropy"] for e in eps for d in e.decisions if "entropy" in d.meta]
+    first = [e.decisions[0].meta.get("action") for e in eps if e.decisions]
+    stds = []
+    for g in groups:
+        r = [e.reward for e in g]
+        m = sum(r) / len(r)
+        stds.append(math.sqrt(sum((x - m) ** 2 for x in r) / len(r)))
+    return {"episodes": len(eps), "reward_mean": sum(e.reward for e in eps) / max(1, len(eps)),
+            "reward_group_std_mean": sum(stds) / max(1, len(stds)),
+            "accuracy": sum(e.correct for e in eps) / max(1, len(eps)),
+            "tokens_mean": sum(e.cost for e in eps) / max(1, len(eps)),
+            "scored_decisions_per_episode": n_dec / max(1, len(eps)),
+            "action_freq": {a: c / max(1, n_dec) for a, c in sorted(acts.items())},
+            "entropy_mean": sum(ent) / max(1, len(ent)),
+            "first_decision_answer_rate": sum(a == "ANSWER" for a in first) / max(1, len(first)),
+            "budget_forced_rate": sum(bool(e.record.get("truncated")) for e in eps) / max(1, len(eps)),
+            "errors": sum(bool(e.record.get("error")) for e in eps),
+            "oracle_any_correct_group": sum(any(e.correct for e in g) for g in groups) / max(1, len(groups))}
+
+
+# ------------------------------------------------------------------ loops
+
+class Logger:
+    def __init__(self, out_dir: Path):
+        self.out_dir = out_dir
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+    def write(self, name: str, rec: dict[str, Any]) -> None:
+        with open(self.out_dir / name, "a") as f:
+            f.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
+
+
+def _optimizer(controller, cfg):
+    import torch
+
+    params = [p for p in controller.model.parameters() if p.requires_grad]
+    return torch.optim.AdamW(params, lr=float(cfg.get("lr", 1e-5)), weight_decay=float(cfg.get("weight_decay", 0.0)))
+
+
+async def train_multi_turn(controller, client, items: list[tuple[Any, Any]], method_cfg: dict[str, Any],
+                           cfg: dict[str, Any], out_dir: Path, *, eval_items: list | None = None) -> None:
+    """M: sample Q questions per iteration, G full episodes each, all scored decisions get the episode advantage."""
+    log = Logger(out_dir)
+    opt = _optimizer(controller, cfg)
+    rng = random.Random(int(cfg.get("seed", 0)))
+    G, Q = int(cfg.get("G", 4)), int(cfg.get("questions_per_iter", 16))
+    ckpt = uses_checkpoint_head(method_cfg)
+    scorer = AsyncBatchScorer(controller, max_batch=int(cfg.get("score_batch", 16)))
+    order = list(range(len(items)))
+    rng.shuffle(order)
+    pos = 0
+    for it in range(int(cfg.get("iterations", 1))):
+        if pos + Q > len(order):
+            rng.shuffle(order)
+            pos = 0
+        batch = [items[i] for i in order[pos:pos + Q]]
+        pos += Q
+        t0 = time.perf_counter()
+
+        def make_policy(seed, recorder):
+            return LearnedPolicy(scorer, mode="sample", temperature=float(cfg.get("temperature", 1.0)),
+                                 recent_chars=int(cfg.get("recent_chars", 1500)), checkpoint_head=ckpt,
+                                 seed=seed, recorder=recorder)
+
+        groups = await collect_groups(batch, G, make_policy, client, method_cfg, cfg["reward"],
+                                      int(cfg.get("seed", 0)) * 1000 + it,
+                                      concurrency=int(cfg.get("rollout_concurrency", 32)),
+                                      on_episode=lambda e: log.write("rollouts.jsonl", {"iter": it, **e.summary()}))
+        t_roll = time.perf_counter() - t0
+        samples, sstats = build_samples([[(e.reward, e.decisions) for e in g] for g in groups])
+        t1 = time.perf_counter()
+        upd = await asyncio.to_thread(update, controller, opt, samples, cfg)
+        rec = {"iter": it, **rollout_metrics(groups), **sstats, "update": upd,
+               "rollout_s": round(t_roll, 1), "update_s": round(time.perf_counter() - t1, 1),
+               "executor_tokens": sum(e.cost for g in groups for e in g),
+               "executor_tok_per_s": round(sum(e.cost for g in groups for e in g) / max(t_roll, 1e-6), 1),
+               "controller_forwards": scorer.n_forward}
+        log.write("metrics.jsonl", rec)
+        print(json.dumps({k: rec[k] for k in ("iter", "reward_mean", "accuracy", "tokens_mean", "zero_adv_frac",
+                                               "samples", "rollout_s", "update_s", "action_freq")}), flush=True)
+        if (it + 1) % int(cfg.get("save_every", 1)) == 0:
+            controller.save_adapter(str(out_dir / f"adapter_iter{it + 1:04d}"))
+        if eval_items and (it + 1) % int(cfg.get("eval_every", 10 ** 9)) == 0:
+            await greedy_eval(controller, client, eval_items, method_cfg, cfg, log, tag=f"iter{it + 1}")
+    controller.save_adapter(str(out_dir / "adapter_final"))
+
+
+async def greedy_eval(controller, client, items, method_cfg, cfg, log: Logger, tag: str) -> dict[str, Any]:
+    scorer = AsyncBatchScorer(controller, max_batch=int(cfg.get("score_batch", 16)))
+    ckpt = uses_checkpoint_head(method_cfg)
+    groups = await collect_groups(items, 1, lambda s, r: LearnedPolicy(scorer, mode="greedy", checkpoint_head=ckpt,
+                                                                        recorder=r),
+                                  client, method_cfg, cfg["reward"], 777,
+                                  concurrency=int(cfg.get("rollout_concurrency", 32)))
+    m = {"tag": tag, **rollout_metrics(groups)}
+    log.write("eval.jsonl", m)
+    return m
+
+
+# ------------------------------------------------------------------ B6: single-intervention GRPO
+
+class _Snap(Exception):
+    pass
+
+
+def snapshot_policy(frozen, target: int, holder: dict):
+    """Run `frozen` until the target-th scored path-0 decision of a single-path state; snapshot just before it."""
+    seen = 0
+
+    async def policy(state, path_id, budget, eligible):
+        nonlocal seen
+        if len(eligible) > 1 and path_id == 0 and len(state.paths) == 1:
+            holder["state"], holder["budget"] = copy.deepcopy(state), copy.deepcopy(budget)
+            if seen == target:
+                raise _Snap()
+            seen += 1
+        return await frozen(state, path_id, budget, eligible)
+
+    return policy
+
+
+def first_then(first, then):
+    done = False
+
+    async def policy(state, path_id, budget, eligible):
+        nonlocal done
+        if not done and path_id == 0 and len(eligible) > 1:
+            done = True
+            return await first(state, path_id, budget, eligible)
+        return await then(state, path_id, budget, eligible)
+
+    return policy
+
+
+async def start_state(problem, grader, client, method_cfg, frozen, seed: int, target: int):
+    """(state, budget) just before the target-th path-0 decision of a frozen-policy run (or its last one)."""
+    from egpc.budget import Budget
+    from egpc.executor.llm_client import render_header
+    from egpc.executor.step_executor import ExecutorError, StepExecutor
+    from egpc.methods.standard_cot import build_user_content
+    from egpc.state import ReasoningState
+
+    state = ReasoningState(problem_id=problem.id, question=problem.question,
+                           header=render_header(build_user_content(problem.question, method_cfg)))
+    budget = Budget.from_cfg(method_cfg.get("budget"))
+    for a in method_cfg.get("ablate_actions") or ():
+        budget.enabled_actions = [x for x in budget.enabled_actions if x != a]
+    actions_cfg = {**(method_cfg.get("actions") or {}), "answer_stem": getattr(grader, "answer_stem", None)}
+    ex = StepExecutor(client, {**(method_cfg.get("stepwise") or {}), **actions_cfg})
+    holder: dict = {}
+    try:
+        await ex.run_problem(state, budget, snapshot_policy(frozen, target, holder), seed)
+    except (_Snap, ExecutorError):
+        pass
+    return holder.get("state"), holder.get("budget")
+
+
+async def train_single_step(controller, client, items, method_cfg, cfg, out_dir: Path) -> None:
+    """B6: at a start state from the frozen initial policy, sample G first actions from the current policy,
+    finish each episode with the frozen greedy initial policy, and update only that decision (T_i = 1)."""
+    log = Logger(out_dir)
+    opt = _optimizer(controller, cfg)
+    rng = random.Random(int(cfg.get("seed", 0)))
+    G, Q = int(cfg.get("G", 4)), int(cfg.get("questions_per_iter", 16))
+    ckpt = uses_checkpoint_head(method_cfg)
+    cur = AsyncBatchScorer(controller, max_batch=int(cfg.get("score_batch", 16)))
+    ref = AsyncBatchScorer(_Reference(controller), max_batch=int(cfg.get("score_batch", 16)))
+    frozen = LearnedPolicy(ref, mode="greedy", checkpoint_head=ckpt)
+    sem = asyncio.Semaphore(int(cfg.get("rollout_concurrency", 32)))
+    max_target = int(cfg.get("max_start_decision", 5))
+    for it in range(int(cfg.get("iterations", 1))):
+        batch = rng.sample(items, min(Q, len(items)))
+        t0 = time.perf_counter()
+
+        async def group(p, grader):
+            async with sem:
+                st, bd = await start_state(p, grader, client, method_cfg, frozen,
+                                           episode_seed(int(cfg.get("seed", 0)), p.id, -1 - it),
+                                           rng.randint(0, max_target))
+            if st is None:
+                return []
+
+            async def one(g):
+                async with sem:
+                    rec: list = []
+                    seed = episode_seed(int(cfg.get("seed", 0)) * 1000 + it, p.id, g)
+                    first = LearnedPolicy(cur, mode="sample", temperature=float(cfg.get("temperature", 1.0)),
+                                          checkpoint_head=ckpt, seed=seed, recorder=rec)
+                    ep = await run_episode(p, grader, client, copy.deepcopy(method_cfg), seed, first_then(first, frozen),
+                                           rec, cfg["reward"], g=g, state=copy.deepcopy(st), budget=copy.deepcopy(bd))
+                    log.write("rollouts.jsonl", {"iter": it, "start_step": len(st.path(0).steps), **ep.summary()})
+                    return ep
+
+            return list(await asyncio.gather(*(one(g) for g in range(G))))
+
+        groups = [g for g in await asyncio.gather(*(group(p, gr) for p, gr in batch)) if g]
+        t_roll = time.perf_counter() - t0
+        samples, sstats = build_samples([[(e.reward, e.decisions) for e in g] for g in groups])
+        t1 = time.perf_counter()
+        upd = await asyncio.to_thread(update, controller, opt, samples, cfg)
+        rec = {"iter": it, **rollout_metrics(groups), **sstats, "update": upd, "rollout_s": round(t_roll, 1),
+               "update_s": round(time.perf_counter() - t1, 1)}
+        log.write("metrics.jsonl", rec)
+        print(json.dumps({k: rec[k] for k in ("iter", "reward_mean", "accuracy", "zero_adv_frac", "samples",
+                                               "rollout_s", "action_freq")}), flush=True)
+        if (it + 1) % int(cfg.get("save_every", 1)) == 0:
+            controller.save_adapter(str(out_dir / f"adapter_iter{it + 1:04d}"))
+    controller.save_adapter(str(out_dir / "adapter_final"))
+
+
+class _Reference:
+    """View of a controller that always scores with the adapter disabled (the frozen initial policy)."""
+
+    def __init__(self, c):
+        self.c = c
+        self.tokenizer, self.lock = c.tokenizer, c.lock
+        self.action_option_ids, self.ckpt_option_ids = c.action_option_ids, c.ckpt_option_ids
+
+    def encode(self, text):
+        return self.c.encode(text)
+
+    def head_logits(self, prompts, option_ids, **kw):
+        return self.c.head_logits(prompts, option_ids, grad=False, reference=True)
+
+
+__all__ = ["train_multi_turn", "train_single_step", "update", "rollout_metrics", "greedy_eval", "Action"]
