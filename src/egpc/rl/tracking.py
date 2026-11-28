@@ -54,6 +54,10 @@ class Tracker:
     def enabled(self) -> bool:
         return self.run is not None
 
+    @property
+    def url(self) -> str | None:
+        return getattr(self.run, "url", None) if self.enabled else None
+
     @classmethod
     def start(cls, cfg: dict[str, Any] | None, *, name: str, out_dir: Path, config: dict[str, Any],
               tags: list[str] | None = None) -> "Tracker":
@@ -132,7 +136,8 @@ class Tracker:
             return
         if out_dir is not None:
             art = self._wandb.Artifact(f"run-logs-{self.run.id}", type="run-logs")
-            for f in ("config.json", "metrics.jsonl", "eval.jsonl", "rollouts.jsonl"):
+            for f in ("config.json", "metrics.jsonl", "eval.jsonl", "rollouts.jsonl", "selection.json",
+                      "eval_predictions.jsonl"):
                 if (Path(out_dir) / f).exists():
                     art.add_file(str(Path(out_dir) / f))
             self.run.log_artifact(art)

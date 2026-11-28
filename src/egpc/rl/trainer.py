@@ -178,6 +178,23 @@ def _optimizer(controller, cfg):
     return torch.optim.AdamW(params, lr=float(cfg.get("lr", 1e-5)), weight_decay=float(cfg.get("weight_decay", 0.0)))
 
 
+def select_best(evals: list[dict[str, Any]], cost_cap: float | None = 2000.0) -> dict[str, Any] | None:
+    """Predeclared checkpoint rule (CS269 plan §5.3), calibration only: among evaluated checkpoints with iter >= 1
+    and tokens_mean <= cost_cap, maximize domain_mean_accuracy; tie-break lower tokens_mean, then earlier iter.
+    `evals` rows: {"iter", "domain_mean_accuracy", "tokens_mean", ...}. Returns the chosen row or None."""
+    ok = [e for e in evals if int(e["iter"]) >= 1 and (cost_cap is None or float(e["tokens_mean"]) <= cost_cap)]
+    if not ok:
+        return None
+    return min(ok, key=lambda e: (-round(float(e["domain_mean_accuracy"]), 9), float(e["tokens_mean"]),
+                                  int(e["iter"])))
+
+
+def save_optimizer(opt, path: Path) -> None:
+    import torch
+
+    torch.save(opt.state_dict(), path / "optimizer.pt")
+
+
 def is_mixed(group: list[Episode]) -> bool:
     """Mixed correctness: at least one correct and one wrong episode (the only groups with an outcome signal)."""
     n = sum(e.correct for e in group)
@@ -277,9 +294,15 @@ async def train_multi_turn(controller, client, items: list[tuple[Any, Any]], met
     ds_state: dict[str, float] = {}
     max_passes = cfg.get("max_passes")
     total_tokens = 0
-    best: dict[str, Any] = {}
+    evals: list[dict[str, Any]] = []
+    cost_cap = cfg.get("select_cost_cap", 2000)
     t_start = time.perf_counter()
     it = -1
+    if eval_items and cfg.get("eval_at_start", False):
+        # iteration 0 = the prompted initial policy (LoRA B=0): B4 on calibration, never selectable
+        m = await greedy_eval(controller, client, eval_items, method_cfg, cfg, log, tag="iter0", tracker=tracker,
+                              step=0)
+        evals.append({"iter": 0, **{k: m[k] for k in ("accuracy", "domain_mean_accuracy", "tokens_mean")}})
     for it in range(int(cfg.get("iterations", 1))):
         if max_passes is not None and stream.passes >= float(max_passes):
             print(f"stopping: {stream.passes:.2f} passes drawn (max_passes {max_passes})", flush=True)
@@ -321,15 +344,49 @@ async def train_multi_turn(controller, client, items: list[tuple[Any, Any]], met
         if evaluated:
             m = await greedy_eval(controller, client, eval_items, method_cfg, cfg, log, tag=f"iter{it + 1}",
                                   tracker=tracker, step=it + 1)
-            if m["accuracy"] > best.get("accuracy", -1):
-                best = {"accuracy": m["accuracy"], "tokens_mean": m["tokens_mean"], "iter": it + 1}
-                tracker.summary(best_cal_accuracy=m["accuracy"], best_cal_iter=it + 1,
-                                best_cal_tokens_mean=m["tokens_mean"])
+            evals.append({"iter": it + 1, **{k: m[k] for k in ("accuracy", "domain_mean_accuracy", "tokens_mean")}})
+            b = select_best(evals, cost_cap)
+            if b is not None:
+                tracker.summary(best_cal_domain_mean=b["domain_mean_accuracy"], best_cal_iter=b["iter"],
+                                best_cal_tokens_mean=b["tokens_mean"])
         if saved:
             tracker.log_adapter(out_dir / f"adapter_iter{it + 1:04d}", iteration=it + 1, evaluated=evaluated)
+    if eval_items and it >= 0 and cfg.get("eval_at_end", False) and not any(e["iter"] == it + 1 for e in evals):
+        m = await greedy_eval(controller, client, eval_items, method_cfg, cfg, log, tag=f"iter{it + 1}",
+                              tracker=tracker, step=it + 1)
+        evals.append({"iter": it + 1, **{k: m[k] for k in ("accuracy", "domain_mean_accuracy", "tokens_mean")}})
     controller.save_adapter(str(out_dir / "adapter_final"))
+    save_optimizer(opt, out_dir / "adapter_final")
+    (out_dir / "adapter_final" / "iteration.txt").write_text(str(it + 1))
+    best = finalize_selection(out_dir, evals, cost_cap, it + 1)
+    if best is not None:
+        tracker.log_artifact(out_dir / "adapter_best", name=f"adapter-best-{out_dir.name}", type_="model",
+                             aliases=["best"], metadata=best)
     tracker.log_adapter(out_dir / "adapter_final", iteration=it + 1, final=True, metadata={"best_cal": best})
     tracker.summary(iterations_run=it + 1, executor_tokens_total=total_tokens, passes=stream.passes)
+
+
+def finalize_selection(out_dir: Path, evals: list[dict[str, Any]], cost_cap, last_iter: int) -> dict[str, Any] | None:
+    """Apply select_best, copy the chosen adapter to adapter_best/ and write selection.json."""
+    import shutil
+
+    best = select_best(evals, cost_cap)
+    sel = {"rule": "max calibration domain_mean_accuracy over evaluated checkpoints with iter>=1 and "
+                   f"tokens_mean<={cost_cap}; tie-break lower tokens_mean, then earlier iter",
+           "cost_cap": cost_cap, "evals": evals, "best": best, "last_iter": last_iter,
+           "initial": next((e for e in evals if e["iter"] == 0), None)}
+    if best is not None:
+        src = out_dir / f"adapter_iter{best['iter']:04d}"
+        if not src.exists():
+            src = out_dir / "adapter_final"
+        dst = out_dir / "adapter_best"
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(src, dst, ignore=shutil.ignore_patterns("optimizer.pt", "iteration.txt"))
+        (dst / "iteration.txt").write_text(str(best["iter"]))
+        sel["best_source"] = src.name
+    (out_dir / "selection.json").write_text(json.dumps(sel, indent=2))
+    return best
 
 
 async def greedy_eval(controller, client, items, method_cfg, cfg, log: Logger, tag: str, *, tracker: Any = None,
@@ -342,6 +399,9 @@ async def greedy_eval(controller, client, items, method_cfg, cfg, log: Logger, t
                                   client, method_cfg, cfg["reward"], 777,
                                   concurrency=int(cfg.get("rollout_concurrency", 32)))
     m = {"tag": tag, **rollout_metrics(groups), "eval_s": round(time.perf_counter() - t0, 1)}
+    for g in groups:
+        for e in g:
+            log.write("eval_predictions.jsonl", {"tag": tag, **e.summary()})
     # per-domain accuracy (ids are prefixed by dataset, e.g. "mathtrain_0146" / "game24_0401")
     by_dom: dict[str, list[bool]] = {}
     for g in groups:

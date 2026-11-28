@@ -160,6 +160,35 @@ groups mixed at G = 8.
 
 Full run: `results/rl/20261128-103341_rl_m_grpo_multi_multi_v2_full/`, log `results/logs/rl_v2/train_v2_full.log`.
 
+## 3c. Phase III: CS269 plan GRPO factorial (started 2026-11-28, running)
+
+Follows `CS269_full_experiment_plan.md` §5; supersedes the v2 run in 3b (v2 changed several factors at once, used
+the xl pools and dynamic sampling, so exposure was not matched across cells).
+
+- **Common protocol** (`configs/rl_train_phase3.yaml`): `math_rl_train` + `game24_rl_train` (the fixed 1,100 IDs),
+  seed 1 (same question order and episode seeds in every cell), dynamic sampling off, Q=16, 69 iterations (one
+  pass), clip 0.2, beta 0.02, std floor 0.1, LoRA r16, lr 1e-5. Calibration (`math_rl_cal` + `game24_rl_cal`)
+  eval every 5 iterations plus iteration 0 (prompted init = B4 on calibration) and the final adapter.
+- **Predeclared checkpoint rule** (`trainer.select_best`): best = max calibration domain-mean accuracy among
+  iter >= 1 checkpoints with tokens/question <= 2000; ties -> lower tokens, then earlier. Written to
+  `selection.json`; `adapter_best/` + `adapter_final/` (+ optimizer state) are uploaded to a private HF repo
+  `Johnathan-aguilar-350/<run_id>`. Every run is in `results/rl/run_manifest.jsonl` and W&B (`phase3_*` groups).
+- **Executors**: Qwen3-8B/14B/32B, all AWQ 4-bit (matched quantization), same sampling / non-thinking / 12,288
+  context, served on GPU 0 (`scripts/rl/switch_executor.sh`). Controllers train on GPU 1; the 3 controllers of one
+  executor train concurrently against the same server.
+- **Recipe pilots** (E8-C17, 25 iterations each, one factor from T0): T0 (linear, G=4, tau 1.0), T3 (gated
+  reward), T4 (G=8), T1 (tau 1.3). Freeze rule written before the pilots ran (`results/rl/pilots/freeze_rule.json`):
+  default to the plan's §5.3 recipe (G=8, linear) unless a factor beats T0 by >=2 pts calibration accuracy, or is
+  within 2 pts while cutting tokens >=10% or raising mixed-group fraction >=10 pts. Deferred: T2 warm start
+  (needs Phase II counterfactual data), T5/T6 (post-grid ablations), T7 (optional).
+- **Grid**: `rl_e{8,14,32}_c{17,06,4}_recipe_v2_trainseed01`, one training seed (user decision 2026-11-28).
+- Smoke tests (0.6B and 4B controllers vs 8B, 2 iterations) passed: rho = 1 / KL = 0 at the first update,
+  selection + HF upload verified (smoke repos deleted). Trainable LoRA params: 0.6B 10.1M, 1.7B ~17M, 4B 33.0M.
+
+| Run | Cal B4 (iter 0) | Best (iter) | Last | HF |
+|---|---|---|---|---|
+| (filled in as runs finish) | | | | |
+
 ## 4. Experiments still to do
 
 Listed in priority order. Plan §7–8: matched bandit, prompted, single-intervention and multi-turn comparisons
