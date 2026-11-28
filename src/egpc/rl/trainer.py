@@ -96,6 +96,11 @@ def update(controller, optimizer, samples: list[DecisionSample], cfg: dict[str, 
     if not samples:
         return []
     mb = int(cfg.get("minibatch", 8))
+    if cfg.get("sort_by_length", True):
+        # The gradient is accumulated over the whole batch, so minibatch order doesn't change it; grouping
+        # similar-length prompts cuts left-padding (~30% faster updates in a GPU-1 benchmark). The re-scored old
+        # log-probs use the same minibatches, so rho == 1 on epoch 0 still holds.
+        samples = sorted(samples, key=lambda s: len(s.action.prompt_ids))
     # train() is required: transformers disables gradient checkpointing in eval mode (-> OOM). LoRA, attention
     # and hidden dropout are all 0, so train mode is numerically identical to eval; rho == 1 on epoch 0.
     controller.model.train()
@@ -173,24 +178,112 @@ def _optimizer(controller, cfg):
     return torch.optim.AdamW(params, lr=float(cfg.get("lr", 1e-5)), weight_decay=float(cfg.get("weight_decay", 0.0)))
 
 
+def is_mixed(group: list[Episode]) -> bool:
+    """Mixed correctness: at least one correct and one wrong episode (the only groups with an outcome signal)."""
+    n = sum(e.correct for e in group)
+    return 0 < n < len(group)
+
+
+class QuestionStream:
+    """Shuffled, epoch-wise stream over the training questions; counts draws so a run can stop after N passes."""
+
+    def __init__(self, n: int, rng: random.Random):
+        self.n, self.rng = n, rng
+        self.order = list(range(n))
+        rng.shuffle(self.order)
+        self.pos = 0
+        self.drawn = 0
+
+    def take(self, k: int) -> list[int]:
+        out: list[int] = []
+        while len(out) < k:
+            if self.pos >= self.n:
+                self.rng.shuffle(self.order)
+                self.pos = 0
+            take = min(k - len(out), self.n - self.pos)
+            out += self.order[self.pos:self.pos + take]
+            self.pos += take
+        self.drawn += len(out)
+        return out
+
+    @property
+    def passes(self) -> float:
+        return self.drawn / max(1, self.n)
+
+
+async def collect_dynamic(items, G, Q, make_policy, client, method_cfg, cfg, stream: QuestionStream, it: int,
+                          on_episode, state: dict | None = None
+                          ) -> tuple[list[list[Episode]], list[list[Episode]], dict[str, Any]]:
+    """Dynamic sampling (DAPO-style): roll out waves of fresh questions until >= Q mixed-correctness groups (or
+    max_waves). Returns (all groups, groups used for the update, stats). Wave 0 uses the same seeds as the
+    non-dynamic loop; later waves offset the base seed. `state` (optional, mutated) carries the mixed-rate
+    estimate across iterations so the first wave of the next update is sized from what was observed."""
+    ds = cfg.get("dynamic_sampling") or {}
+    if not ds.get("enabled", False):
+        groups = await collect_groups([items[i] for i in stream.take(Q)], G, make_policy, client, method_cfg,
+                                      cfg["reward"], int(cfg.get("seed", 0)) * 1000 + it,
+                                      concurrency=int(cfg.get("rollout_concurrency", 32)), on_episode=on_episode)
+        return groups, groups, {}
+    max_waves = int(ds.get("max_waves", 4))
+    max_wave_q = int(ds.get("max_wave_questions", 3 * Q))
+    state = state if state is not None else {}
+    rate = float(state.get("rate", ds.get("initial_mixed_rate", 0.5)))
+    floor = float(ds.get("min_rate_estimate", 0.2))
+    all_groups: list[list[Episode]] = []
+    mixed: list[list[Episode]] = []
+    waves = 0
+    while waves < max_waves and len(mixed) < Q:
+        need = Q - len(mixed)
+        n = max(1, min(max_wave_q, math.ceil(need / max(rate, floor))))
+        gs = await collect_groups([items[i] for i in stream.take(n)], G, make_policy, client, method_cfg,
+                                  cfg["reward"], int(cfg.get("seed", 0)) * 1000 + it + 1_000_000 * waves,
+                                  concurrency=int(cfg.get("rollout_concurrency", 32)), on_episode=on_episode)
+        all_groups += gs
+        new_mixed = [g for g in gs if is_mixed(g)]
+        mixed += new_mixed
+        rate = len(new_mixed) / max(1, len(gs))
+        waves += 1
+    # running estimate for the next iteration: EMA of this iteration's overall mixed rate
+    alpha = float(ds.get("rate_ema", 0.5))
+    this = len(mixed) / max(1, len(all_groups))
+    state["rate"] = this if "rate" not in state else alpha * this + (1 - alpha) * state["rate"]
+    uniform = [g for g in all_groups if not is_mixed(g)]
+    used = mixed + (uniform if ds.get("keep_uniform", False) else [])
+    stats = {"ds_waves": waves, "ds_questions_drawn": len(all_groups), "ds_mixed_groups": len(mixed),
+             "ds_mixed_rate": len(mixed) / max(1, len(all_groups)),
+             "ds_uniform_correct_groups": sum(all(e.correct for e in g) for g in uniform),
+             "ds_uniform_wrong_groups": sum(not any(e.correct for e in g) for g in uniform),
+             "ds_target_reached": int(len(mixed) >= Q), "ds_groups_used": len(used),
+             "ds_rate_estimate_next": round(state["rate"], 4)}
+    return all_groups, used, stats
+
+
 async def train_multi_turn(controller, client, items: list[tuple[Any, Any]], method_cfg: dict[str, Any],
-                           cfg: dict[str, Any], out_dir: Path, *, eval_items: list | None = None) -> None:
-    """M: sample Q questions per iteration, G full episodes each, all scored decisions get the episode advantage."""
+                           cfg: dict[str, Any], out_dir: Path, *, eval_items: list | None = None,
+                           tracker: Any = None) -> None:
+    """M: sample Q questions per iteration, G full episodes each, all scored decisions get the episode advantage.
+    With `dynamic_sampling.enabled`, Q is the target number of mixed-correctness groups per update (see
+    collect_dynamic). `max_passes` (optional) stops the run once that many passes over `items` were drawn."""
+    from egpc.rl.tracking import Tracker
+
+    tracker = tracker or Tracker()
     log = Logger(out_dir)
     opt = _optimizer(controller, cfg)
     rng = random.Random(int(cfg.get("seed", 0)))
     G, Q = int(cfg.get("G", 4)), int(cfg.get("questions_per_iter", 16))
     ckpt = uses_checkpoint_head(method_cfg)
     scorer = AsyncBatchScorer(controller, max_batch=int(cfg.get("score_batch", 16)))
-    order = list(range(len(items)))
-    rng.shuffle(order)
-    pos = 0
+    stream = QuestionStream(len(items), rng)
+    ds_state: dict[str, float] = {}
+    max_passes = cfg.get("max_passes")
+    total_tokens = 0
+    best: dict[str, Any] = {}
+    t_start = time.perf_counter()
+    it = -1
     for it in range(int(cfg.get("iterations", 1))):
-        if pos + Q > len(order):
-            rng.shuffle(order)
-            pos = 0
-        batch = [items[i] for i in order[pos:pos + Q]]
-        pos += Q
+        if max_passes is not None and stream.passes >= float(max_passes):
+            print(f"stopping: {stream.passes:.2f} passes drawn (max_passes {max_passes})", flush=True)
+            break
         t0 = time.perf_counter()
 
         def make_policy(seed, recorder):
@@ -198,40 +291,74 @@ async def train_multi_turn(controller, client, items: list[tuple[Any, Any]], met
                                  recent_chars=int(cfg.get("recent_chars", 1500)), checkpoint_head=ckpt,
                                  seed=seed, recorder=recorder)
 
-        groups = await collect_groups(batch, G, make_policy, client, method_cfg, cfg["reward"],
-                                      int(cfg.get("seed", 0)) * 1000 + it,
-                                      concurrency=int(cfg.get("rollout_concurrency", 32)),
-                                      on_episode=lambda e: log.write("rollouts.jsonl", {"iter": it, **e.summary()}))
+        groups, used, dstats = await collect_dynamic(
+            items, G, Q, make_policy, client, method_cfg, cfg, stream, it,
+            on_episode=lambda e: log.write("rollouts.jsonl", {"iter": it, **e.summary()}), state=ds_state)
         t_roll = time.perf_counter() - t0
-        samples, sstats = build_samples([[(e.reward, e.decisions) for e in g] for g in groups],
+        samples, sstats = build_samples([[(e.reward, e.decisions) for e in g] for g in used],
                                         std_floor=float(cfg.get("adv_std_floor", 0.0)))
         t1 = time.perf_counter()
         upd = await asyncio.to_thread(update, controller, opt, samples, cfg)
-        rec = {"iter": it, **rollout_metrics(groups), **sstats, "update": upd,
+        tokens = sum(e.cost for g in groups for e in g)
+        total_tokens += tokens
+        rec = {"iter": it, **rollout_metrics(groups), **sstats, **dstats, "update": upd,
+               "used_groups": rollout_metrics(used) if used is not groups else None,
                "rollout_s": round(t_roll, 1), "update_s": round(time.perf_counter() - t1, 1),
-               "executor_tokens": sum(e.cost for g in groups for e in g),
-               "executor_tok_per_s": round(sum(e.cost for g in groups for e in g) / max(t_roll, 1e-6), 1),
-               "controller_forwards": scorer.n_forward}
+               "executor_tokens": tokens, "executor_tokens_total": total_tokens,
+               "executor_tok_per_s": round(tokens / max(t_roll, 1e-6), 1),
+               "controller_forwards": scorer.n_forward, "questions_drawn_total": stream.drawn,
+               "passes": round(stream.passes, 4), "elapsed_h": round((time.perf_counter() - t_start) / 3600, 3)}
         log.write("metrics.jsonl", rec)
-        print(json.dumps({k: rec[k] for k in ("iter", "reward_mean", "accuracy", "tokens_mean", "zero_adv_frac",
-                                               "samples", "rollout_s", "update_s", "action_freq")}), flush=True)
-        if (it + 1) % int(cfg.get("save_every", 1)) == 0:
+        tracker.log({k: v for k, v in rec.items() if k != "iter"}, prefix="train", step=it + 1)
+        tracker.log_groups(groups, step=it + 1)
+        print(json.dumps({k: rec.get(k) for k in ("iter", "reward_mean", "accuracy", "tokens_mean", "ds_waves",
+                                                   "ds_questions_drawn", "ds_mixed_groups", "samples", "rollout_s",
+                                                   "update_s", "passes", "action_freq")}), flush=True)
+        evaluated = bool(eval_items) and (it + 1) % int(cfg.get("eval_every", 10 ** 9)) == 0
+        saved = (it + 1) % int(cfg.get("save_every", 1)) == 0 or evaluated
+        if saved:
             controller.save_adapter(str(out_dir / f"adapter_iter{it + 1:04d}"))
-        if eval_items and (it + 1) % int(cfg.get("eval_every", 10 ** 9)) == 0:
-            await greedy_eval(controller, client, eval_items, method_cfg, cfg, log, tag=f"iter{it + 1}")
+        if evaluated:
+            m = await greedy_eval(controller, client, eval_items, method_cfg, cfg, log, tag=f"iter{it + 1}",
+                                  tracker=tracker, step=it + 1)
+            if m["accuracy"] > best.get("accuracy", -1):
+                best = {"accuracy": m["accuracy"], "tokens_mean": m["tokens_mean"], "iter": it + 1}
+                tracker.summary(best_cal_accuracy=m["accuracy"], best_cal_iter=it + 1,
+                                best_cal_tokens_mean=m["tokens_mean"])
+        if saved:
+            tracker.log_adapter(out_dir / f"adapter_iter{it + 1:04d}", iteration=it + 1, evaluated=evaluated)
     controller.save_adapter(str(out_dir / "adapter_final"))
+    tracker.log_adapter(out_dir / "adapter_final", iteration=it + 1, final=True, metadata={"best_cal": best})
+    tracker.summary(iterations_run=it + 1, executor_tokens_total=total_tokens, passes=stream.passes)
 
 
-async def greedy_eval(controller, client, items, method_cfg, cfg, log: Logger, tag: str) -> dict[str, Any]:
+async def greedy_eval(controller, client, items, method_cfg, cfg, log: Logger, tag: str, *, tracker: Any = None,
+                      step: int | None = None) -> dict[str, Any]:
     scorer = AsyncBatchScorer(controller, max_batch=int(cfg.get("score_batch", 16)))
     ckpt = uses_checkpoint_head(method_cfg)
+    t0 = time.perf_counter()
     groups = await collect_groups(items, 1, lambda s, r: LearnedPolicy(scorer, mode="greedy", checkpoint_head=ckpt,
                                                                         recorder=r),
                                   client, method_cfg, cfg["reward"], 777,
                                   concurrency=int(cfg.get("rollout_concurrency", 32)))
-    m = {"tag": tag, **rollout_metrics(groups)}
+    m = {"tag": tag, **rollout_metrics(groups), "eval_s": round(time.perf_counter() - t0, 1)}
+    # per-domain accuracy (ids are prefixed by dataset, e.g. "mathtrain_0146" / "game24_0401")
+    by_dom: dict[str, list[bool]] = {}
+    for g in groups:
+        for e in g:
+            by_dom.setdefault(_domain(e.problem_id), []).append(e.correct)
+    m["accuracy_by_domain"] = {d: sum(v) / len(v) for d, v in sorted(by_dom.items())}
+    m["domain_mean_accuracy"] = sum(m["accuracy_by_domain"].values()) / max(1, len(by_dom))
     log.write("eval.jsonl", m)
+    print(json.dumps({"eval": tag, "accuracy": m["accuracy"], "by_domain": m["accuracy_by_domain"],
+                      "tokens_mean": m["tokens_mean"]}), flush=True)
+    if tracker is not None:
+        tracker.log({k: v for k, v in m.items() if k != "tag"}, prefix="eval", step=step)
     return m
+
+
+def _domain(pid: str) -> str:
+    return pid.split("_")[0]
 
 
 # ------------------------------------------------------------------ B6: single-intervention GRPO
@@ -292,7 +419,7 @@ async def start_state(problem, grader, client, method_cfg, frozen, seed: int, ta
     return holder.get("state"), holder.get("budget")
 
 
-async def train_single_step(controller, client, items, method_cfg, cfg, out_dir: Path) -> None:
+async def train_single_step(controller, client, items, method_cfg, cfg, out_dir: Path, *, tracker: Any = None) -> None:
     """B6: at a start state from the frozen initial policy, sample G first actions from the current policy,
     finish each episode with the frozen greedy initial policy, and update only that decision (T_i = 1)."""
     log = Logger(out_dir)
@@ -339,11 +466,18 @@ async def train_single_step(controller, client, items, method_cfg, cfg, out_dir:
         rec = {"iter": it, **rollout_metrics(groups), **sstats, "update": upd, "rollout_s": round(t_roll, 1),
                "update_s": round(time.perf_counter() - t1, 1)}
         log.write("metrics.jsonl", rec)
+        if tracker is not None:
+            tracker.log({k: v for k, v in rec.items() if k != "iter"}, prefix="train", step=it + 1)
+            tracker.log_groups(groups, step=it + 1)
         print(json.dumps({k: rec[k] for k in ("iter", "reward_mean", "accuracy", "zero_adv_frac", "samples",
                                                "rollout_s", "action_freq")}), flush=True)
         if (it + 1) % int(cfg.get("save_every", 1)) == 0:
             controller.save_adapter(str(out_dir / f"adapter_iter{it + 1:04d}"))
+            if tracker is not None:
+                tracker.log_adapter(out_dir / f"adapter_iter{it + 1:04d}", iteration=it + 1)
     controller.save_adapter(str(out_dir / "adapter_final"))
+    if tracker is not None:
+        tracker.log_adapter(out_dir / "adapter_final", iteration=int(cfg.get("iterations", 1)), final=True)
 
 
 class _Reference:

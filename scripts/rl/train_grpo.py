@@ -52,24 +52,33 @@ async def main() -> int:
     eval_items = load_items(tcfg["cal_datasets"], args.eval_per_dataset, seed=1) if tcfg.get("cal_datasets") else None
 
     from egpc.rl.policy import HFController
+    from egpc.rl.tracking import Tracker
     from egpc.rl.trainer import train_multi_turn, train_single_step
 
     client, info = await executor_client(ex)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     out = ROOT / "results" / "rl" / f"{stamp}_{method['name']}_{args.mode}{('_' + args.tag) if args.tag else ''}"
     out.mkdir(parents=True)
-    (out / "config.json").write_text(json.dumps({
-        "mode": args.mode, "method_path": method_path, "method": method, "executor": ex, "train": tcfg,
-        "train_items": [p.id for p, _ in items], "eval_items": [p.id for p, _ in (eval_items or [])],
-        "init_adapter": args.init_adapter, "server_models": info["models"], "argv": sys.argv}, indent=2, default=str))
+    run_cfg = {"mode": args.mode, "method_path": method_path, "method": method, "executor": ex, "train": tcfg,
+               "train_items": [p.id for p, _ in items], "eval_items": [p.id for p, _ in (eval_items or [])],
+               "init_adapter": args.init_adapter, "server_models": info["models"], "argv": sys.argv}
+    (out / "config.json").write_text(json.dumps(run_cfg, indent=2, default=str))
+    tracker = Tracker.start(tcfg.get("wandb"), name=out.name, out_dir=out, tags=[args.mode, *([args.tag] if args.tag else [])],
+                            config={**{k: v for k, v in run_cfg.items() if k not in ("train_items", "eval_items")},
+                                    "n_train_items": len(items), "n_eval_items": len(eval_items or []),
+                                    "train_datasets": tcfg["train_datasets"], "out_dir": str(out)})
     c = tcfg["controller"]
     controller = HFController(c["model"], adapter=args.init_adapter, lora=c.get("lora"), trainable=True)
     print(f"{args.mode}: {len(items)} training questions, G={tcfg['G']}, {tcfg['iterations']} iterations "
           f"x {tcfg['questions_per_iter']} questions -> {out}", flush=True)
-    if args.mode == "multi":
-        await train_multi_turn(controller, client, items, method, tcfg, out, eval_items=eval_items)
-    else:
-        await train_single_step(controller, client, items, method, tcfg, out)
+    try:
+        if args.mode == "multi":
+            await train_multi_turn(controller, client, items, method, tcfg, out, eval_items=eval_items,
+                                   tracker=tracker)
+        else:
+            await train_single_step(controller, client, items, method, tcfg, out, tracker=tracker)
+    finally:
+        tracker.finish(out)
     print(f"done: {out}")
     return 0
 

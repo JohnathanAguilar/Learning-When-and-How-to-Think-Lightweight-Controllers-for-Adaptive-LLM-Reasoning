@@ -51,6 +51,8 @@ python scripts/rl/paired_trials.py --per-dataset 30 --rollouts 4   # P1: paired 
 scripts/rl/run_dev_suite.sh configs/methods/rl/rl_b4_prompted.yaml dev   # B4 prompted controller on the dev sets
 python scripts/rl/train_linucb.py --per-dataset 150             # B3 LinUCB; eval: run_dev_suite.sh rl_b3_linucb.yaml dev --set controller.state=<npz>
 python scripts/rl/train_grpo.py --mode multi                    # M (multi-turn GRPO); --mode single = B6
+python scripts/rl/make_rl_splits_xl.py                          # larger write-once pools: math_rl_train_xl 2,400 + game24_rl_train_xl 612
+CUDA_VISIBLE_DEVICES=1 python scripts/rl/train_grpo.py --mode multi --train-config configs/rl_train_v2.yaml   # v2: G=8, dynamic sampling, W&B
 scripts/rl/run_dev_suite.sh configs/methods/rl/rl_m_grpo_multi.yaml m --set controller.adapter=results/rl/<run>/adapter_final
 python scripts/rl/compare_rl.py --spec <spec.json> --ref "B4 prompted" --out <md> --plot <png>
 ```
@@ -66,6 +68,8 @@ python scripts/rl/compare_rl.py --spec <spec.json> --ref "B4 prompted" --out <md
 | `src/egpc/rl/bandit.py` | LinUCB (matched Meta-Reasoner-inspired baseline) |
 | `configs/actions_frozen_ckpt.yaml` | v2 + controller-chosen BACKTRACK/BRANCH checkpoints (`use_frozen_actions: ckpt`) |
 | `configs/rl_train.yaml` | GRPO / LinUCB hyperparameters |
+| `configs/rl_train_v2.yaml` | v2 run: larger pool, G=8, dynamic sampling, W&B (`wandb:` block; key `WANDB_API_KEY` in `.env`) |
+| `src/egpc/rl/tracking.py` | W&B tracker (metrics, histograms, evals, adapter / log artifacts); no-op when disabled |
 
 Splits (`scripts/rl/make_rl_splits.py`): `math_rl_train` 800 / `math_rl_cal` 100 (MATH train minus dev),
 `game24_rl_train` 300 / `game24_rl_cal` 50 (24.csv rows outside dev/test/held-out), and fresh held-out tests

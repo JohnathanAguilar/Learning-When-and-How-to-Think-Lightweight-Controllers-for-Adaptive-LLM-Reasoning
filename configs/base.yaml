@@ -54,6 +54,15 @@ datasets:
     kind: game24
     split: train
     ids: data/splits/game24_rl_cal.json
+  # Larger training pools (2026-11-28; scripts/rl/make_rl_splits_xl.py): supersets of *_rl_train + memory pools.
+  math_rl_train_xl:
+    kind: math_train
+    split: train
+    ids: data/splits/math_rl_train_xl.json
+  game24_rl_train_xl:
+    kind: game24
+    split: train
+    ids: data/splits/game24_rl_train_xl.json
   # --- Fresh held-out final test (never run before the final eval; the *_seen sets below are secondary). ---
   math_heldout:      # MATH test minus MATH-500, MATH-500 strata
     kind: math_test

@@ -130,6 +130,36 @@ Findings:
 > expects it as a symlink to the `/workspace` volume. Get them back, or plan to retrain/re-evaluate.
 > Only the memory-arm and B2 v2 11-27 runs are under `results/runs/`.
 
+## 3b. GRPO v2: more training signal (started 2026-11-28, in progress)
+
+New machine: 2× RTX PRO 6000 Blackwell (96 GB). The executor (vLLM 0.34, Qwen3-8B-AWQ) runs alone on GPU 0 as the
+supervisor service `vllm_executor` (`configs/executor_server_2gpu.yaml`, util 0.90, server-side only). The controller
+trains on GPU 1. Hardware and vLLM version differ from the H200 runs, so B2 v2 must be rerun here for any comparison.
+
+Changes, all in `configs/rl_train_v2.yaml` (the original `rl_train.yaml` is unchanged):
+- **Bigger pool: 3,012 questions** (was 1,100). `math_rl_train_xl` 2,400 = `math_rl_train` + `math_memory` +
+  a stratified fill. `game24_rl_train_xl` 612 = the whole RL Game24 range minus `game24_rl_cal`.
+  Written by `scripts/rl/make_rl_splits_xl.py`, write-once, leakage-checked against every dev / test /
+  calibration / held-out set. Note: 19 `game24_memory` puzzles sit in `game24_rl_cal`, so they stay out of training.
+- **G = 8** (was 4).
+- **Dynamic sampling** (`trainer.collect_dynamic`): rollout waves continue until the update has ≥ 16
+  mixed-correctness groups. All-correct and all-wrong groups are logged but not trained on. The mixed-rate
+  estimate is carried across updates so the first wave is sized right.
+- One pass over the pool (`max_passes: 1`), `adv_std_floor 0.1`. Everything else is as in full1.
+- **W&B tracking** (`src/egpc/rl/tracking.py`), project `cs260-grpo-controller`:
+  - every training metric (flattened; per-epoch update stats; dynamic-sampling stats)
+  - per-iteration reward / cost / decision histograms
+  - calibration evals (per domain)
+  - adapters at each eval plus the final one, as model artifacts
+  - the run's JSONL logs as an artifact at the end
+
+  The key is `WANDB_API_KEY` in `.env`.
+
+Smoke run (16 questions, 2 iterations): ρ = 1.000 and KL = 0 on the first update, 16 GB peak on GPU 1, ~34% of
+groups mixed at G = 8.
+
+Full run: `results/rl/20261128-103341_rl_m_grpo_multi_multi_v2_full/`, log `results/logs/rl_v2/train_v2_full.log`.
+
 ## 4. Experiments still to do
 
 Listed in priority order. Plan §7–8: matched bandit, prompted, single-intervention and multi-turn comparisons
