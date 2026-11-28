@@ -16,6 +16,75 @@ Naming: the RL method IDs use an `rl_` prefix (`configs/methods/rl/`). In the ne
 **Reference baseline = B2 v2 (Jev) rerun in the same session.** Don't use 69.9%, which was a winner's-curse pick.
 Run-to-run noise is ±2–3 points on the domain mean.
 
+## 1b. Earlier phase: experience-guided control (Weeks 1–2, also on `main`)
+
+Original plan: `experience_guided_adaptive_reasoning_4_week_plan.md`. A frozen Jev controller picks typed
+interventions for a frozen Qwen3-8B executor. The question was whether **retrieved past experience** improves its
+choices.
+- **H1:** state memory beats no memory.
+- **H2:** state memory beats question memory.
+- **H3:** selective BRANCH beats fixed two paths.
+
+### Week 1: setup and baselines
+- **Jev feasibility: GO.** 100% valid choices and ~0.1 s latency, at about $0.03 per 1k decisions. Caveats: Jev
+  ignores the budget field, rarely branches, and answers prematurely.
+- **Benchmark switch:** B0b scored 96% on GSM8K-dev, above the 90% bar in the pre-registered rule, so the
+  **primary benchmark became MATH** (B0b MATH-dev 80.0%). GPQA and Game24 were added as further domains.
+- **Stepwise executor fidelity: PASS.** CONTINUE-only scored 80.7%, matching B0b's 80.0%. Smoke tests passed 8/8.
+- **VERIFY disabled.** No Qwen checker met the rule (detection minus false alarm ≥ 0.30, with FA limits).
+  - A Jev checker passed the planted-error probe (J = 0.64, AUC 0.94).
+  - In B2 it was still **not adopted**: 3-domain mean −0.4 and GPQA −5. Its flags carry signal, but the in-trace
+    note doesn't turn them into fixes.
+- **ANSWER timing:** A1 soft finish frozen, after a pre-registered tie-break on `math_dev2`.
+- **BACKTRACK one_checkpoint adopted** (actions_frozen v2, 2026-11-26): +4.4 pts on the 3-domain mean,
+  +0.8% tokens, 28 fixed / 12 broken. Targeted backtrack (Jev-located) gave +1.3 and was not adopted.
+- An exploratory run on test sets (MATH-500, AIME24, Game24 900–999, GPQA Diamond) means **those sets are now
+  SEEN**. Pre-fix, B2 was below B0b on MATH-500 (−5.4) and GPQA (−12.2).
+
+### Week 2: experience memory
+- **Pools** (train only, leakage-checked): `math_memory` 600, `gpqa_memory` 248, `game24_memory` 300.
+- **Pass 1** (frozen B2 v2) produced **7,306 decision records from 1,146 problems**.
+- **Pass 2** ran paired counterfactual trials on 150 prefixes (417 trials, 1 rollout each) →
+  `data/memory/memory_v1.jsonl`.
+- **Indexes** (`bge-small`, k = 3, same domain, ≤ 500 chars per memory):
+  - **B3 question memory:** problem cards.
+  - **M state memory:** decision records, score = 0.5·question + 0.5·state.
+  - **Random:** a control.
+- **Leave-one-out retrieval check:** the signal is weak but above random. Outcome AUC is 0.52–0.62, against ~0.50
+  for random. Neighbours' non-CONTINUE actions barely beat random.
+
+### Memory results on dev (frozen v2 actions; `results/logs/memory_dev/compare.md`, present on this machine)
+
+| Method | MATH pooled 300 | GPQA-dev | Game24-dev | 3-domain mean | Mean tok | Paired vs B2 v2 rerun (fixed / broken, p) |
+|---|---|---|---|---|---|---|
+| B0b CoT | 80.0%* | 38.0% | 58.0% | — | 1,358 | |
+| B1 fixed 2 paths | 86.7%* | 46.0% | 70.0% | — | 2,760 | |
+| B2 v2 (11-22, selected) | 83.7% | 50.0% | 76.0% | 69.9% | 1,475 | |
+| **B2 v2 rerun (11-27), the reference** | 82.3% | 43.0% | 75.0% | **66.8%** | 1,547 | — |
+| B3 question memory | 82.7% | 40.0% | 70.0% | 64.2% | 1,524 | +14 / −21, p = 0.31 |
+| M state memory | 80.3% | 43.0% | 62.0% | 61.8% | 1,472 | **+16 / −35, p = 0.01** |
+| Random memory | 81.0% | 47.0% | 71.0% | 66.3% | 1,486 | +19 / −23, p = 0.64 |
+
+\* MATH-dev 150 only.
+
+Conclusions:
+- **H1 is not supported.** State memory is worse than no memory (−5.0 pts, p = 0.01), mostly on Game24
+  (62% vs 75%).
+- **H2 is not supported, and the direction is reversed:** M vs B3 is +19 / −31 (p = 0.12).
+- **B3 and random memory are within noise** of no memory.
+- **Likely mechanism:** ~75% of the shown records are CONTINUE records with noisy single-rollout outcomes. Early
+  state keys are dominated by the restated problem. Jev reads "similar state → CONTINUE → wrong" and switches to
+  BRANCH or ANSWER more often. Memory-caused divergences break more problems than they fix (M: 14 / 4).
+- **H3:** B1 (always two paths) is the best on MATH-dev, but its gain didn't transfer to MATH-500 (82.8% = B0b).
+  Jev branches rarely (~4% of decisions), so H3 remains inconclusive.
+- **Method lessons:**
+  - The executor isn't deterministic under fixed seeds: the reasoning text differs on ~45% of problems between
+    runs.
+  - The 69.9% was a winner's-curse pick out of four variants.
+  - Single dev runs carry ±3 pts of noise. Rerun the reference arm in the same session, and use ≥ 2 seeds.
+
+These results motivated the switch to the RL controller below. The memory arms are kept as a negative ablation.
+
 ## 2. What's on the branch (built)
 
 | Area | Files |
