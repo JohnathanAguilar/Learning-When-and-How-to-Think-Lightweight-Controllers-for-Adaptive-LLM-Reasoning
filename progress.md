@@ -181,7 +181,16 @@ the xl pools and dynamic sampling, so exposure was not matched across cells).
   default to the plan's §5.3 recipe (G=8, linear) unless a factor beats T0 by >=2 pts calibration accuracy, or is
   within 2 pts while cutting tokens >=10% or raising mixed-group fraction >=10 pts. Deferred: T2 warm start
   (needs Phase II counterfactual data), T5/T6 (post-grid ablations), T7 (optional).
-- **Grid**: `rl_e{8,14,32}_c{17,06,4}_recipe_v2_trainseed01`, one training seed (user decision 2026-11-28).
+- **Grid**: `rl_e{8,14}_c{17,06,4}_recipe_v2_trainseed01`, one training seed (user decisions 2026-11-28).
+  **E32 is deferred** (user decision 2026-11-28, to fit a ~24 h budget): 6 of the 9 plan cells are being trained;
+  the 32B row (`RL-E32-*`) is outstanding and the paper claim must be reduced accordingly unless it is run later
+  (`EXECUTORS="32" scripts/rl/run_phase3.sh grid`).
+- **Pilot truncation**: pilots were launched with 25 iterations and stopped after their iteration-15 calibration
+  eval (metric = mean of the iter-10/15 evals). Recorded in `results/rl/pilots/freeze_rule_amendment.json`, written
+  before any iteration >= 10 eval existed.
+- **Placement**: vLLM capped at 45% of GPU 0; 0.6B + 1.7B trainers on GPU 0, 4B trainer alone on GPU 1.
+- Note: identical initial policies scored 70.7–72.7% (overall) at iteration 0 across the four pilots — executor
+  sampling (T=0.7) noise on the 150-question calibration set, so differences of ~2 pts are not meaningful.
 - Smoke tests (0.6B and 4B controllers vs 8B, 2 iterations) passed: rho = 1 / KL = 0 at the first update,
   selection + HF upload verified (smoke repos deleted). Trainable LoRA params: 0.6B 10.1M, 1.7B ~17M, 4B 33.0M.
 

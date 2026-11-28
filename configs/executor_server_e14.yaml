@@ -15,5 +15,5 @@ server:                       # used by scripts/serve_vllm.sh
   host: 127.0.0.1
   port: 8000
   max_model_len: 12288
-  gpu_memory_utilization: 0.90   # 2-GPU machine: executor alone on GPU 0, controller on GPU 1
+  gpu_memory_utilization: 0.45   # grid: GPU 0 shared with the 0.6B + 1.7B trainers; 4B alone on GPU 1
   reasoning_parser: qwen3

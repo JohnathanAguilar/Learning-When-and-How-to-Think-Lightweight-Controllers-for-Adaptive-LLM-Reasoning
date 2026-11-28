@@ -3,7 +3,8 @@
   python scripts/rl/phase3_pilots.py rule              # write results/rl/pilots/freeze_rule.json (BEFORE pilots)
   python scripts/rl/phase3_pilots.py decide            # read the pilot runs, apply the rule -> freeze.json
 
-Pilots (25 iterations x 16 questions, seed 1, same question order; cal eval at iters 0, 5, ..., 25):
+Pilots (15 iterations x 16 questions, seed 1, same question order; cal eval at iters 0, 5, 10, 15;
+first launched with 25 and truncated, see results/rl/pilots/freeze_rule_amendment.json):
   T0 anchor: linear lam 0.2, G=4, temperature 1.0     T3: gated reward
   T4: G=8                                             T1: controller temperature 1.3
 Deferred: T2 warm start (needs Phase II counterfactual data), T5 passes / T6 lambda sweep (post-grid ablations),
@@ -25,10 +26,10 @@ PILOTS = {
     "T4": {"G": 8, "reward.kind": "linear", "temperature": 1.0},
     "T1": {"G": 4, "reward.kind": "linear", "temperature": 1.3},
 }
-PILOT_ITERS = 25
+PILOT_ITERS = 15            # amended 2026-11-28 from 25 (results/rl/pilots/freeze_rule_amendment.json)
 
 RULE = {
-    "metric": "calibration domain_mean_accuracy, mean of the last two evals (iters 20, 25)",
+    "metric": "calibration domain_mean_accuracy, mean of the last two evals (iters 10, 15 after the amendment)",
     "adopt_if": "acc >= T0 + 0.02, OR (acc >= T0 - 0.02 AND (cal tokens_mean <= 0.9 * T0 OR "
                 "train mixed_correctness_groups (mean over iters) >= T0 + 0.10))",
     "G": "8 (plan §5.3 default) unless T4 acc < T0 - 0.02, then 4",
@@ -46,9 +47,9 @@ def run_id(t: str) -> str:
 
 def summarize(d: Path) -> dict:
     ev = [json.loads(line) for line in (d / "eval.jsonl").read_text().splitlines()]
-    ev = [e for e in ev if e["tag"] != "iter0"]
+    ev = [e for e in ev if 0 < int(e["tag"][4:]) <= PILOT_ITERS]       # ignore evals past a truncation
     last2 = ev[-2:]
-    met = [json.loads(line) for line in (d / "metrics.jsonl").read_text().splitlines()]
+    met = [json.loads(line) for line in (d / "metrics.jsonl").read_text().splitlines()][:PILOT_ITERS]
     first = [m.get("action_freq", {}) for m in met]
     return {
         "acc": sum(e["domain_mean_accuracy"] for e in last2) / len(last2),
