@@ -160,7 +160,7 @@ groups mixed at G = 8.
 
 Full run: `results/rl/20261128-103341_rl_m_grpo_multi_multi_v2_full/`, log `results/logs/rl_v2/train_v2_full.log`.
 
-## 3c. Phase III: CS269 plan GRPO factorial (started 2026-11-28, running)
+## 3c. Phase III: CS269 plan GRPO factorial (2026-11-28 → 2026-11-29; E8 + E14 rows done, E32 deferred)
 
 Follows `CS269_full_experiment_plan.md` §5; supersedes the v2 run in 3b (v2 changed several factors at once, used
 the xl pools and dynamic sampling, so exposure was not matched across cells).
@@ -194,9 +194,28 @@ the xl pools and dynamic sampling, so exposure was not matched across cells).
 - Smoke tests (0.6B and 4B controllers vs 8B, 2 iterations) passed: rho = 1 / KL = 0 at the first update,
   selection + HF upload verified (smoke repos deleted). Trainable LoRA params: 0.6B 10.1M, 1.7B ~17M, 4B 33.0M.
 
-| Run | Cal B4 (iter 0) | Best (iter) | Last | HF |
-|---|---|---|---|---|
-| (filled in as runs finish) | | | | |
+- **Pilot outcome** (`results/rl/pilots/freeze.json`, mean of iter-10/15 cal evals): T0 66.0% / 1,186 tok, T3 68.0% /
+  1,655, T4 64.0% / 975, T1 64.0% / 1,112. T3 adopted (cleared +2 pts exactly), T1 not adopted, T4 within 2 pts ->
+  **frozen recipe v2: G=8, gated reward, tau 1.0**.
+- **Grid results** (calibration only, domain-mean accuracy / tokens per question; 150 questions, SE ~4 pts, so the
+  best-checkpoint numbers are optimistically selected — dev-suite evaluation is still to do). CONTINUE = share of
+  controller decisions in the final training iteration.
+
+| Run | Cal B4 (iter 0) | Best (iter) | Last (iter 69) | Best − B4 (pts) | CONTINUE | Wall h | HF (private) |
+|---|---|---|---|---|---|---|---|
+| `rl_e8_c06_recipe_v2_trainseed01` | 56.5% / 809 | 70.5% / 1300 (iter 60) | 65.5% / 1361 | +14.0 | 88% | 8.8 | [repo](https://huggingface.co/Johnathan-aguilar-350/rl_e8_c06_recipe_v2_trainseed01) |
+| `rl_e8_c17_recipe_v2_trainseed01` | 64.0% / 1279 | 71.0% / 1520 (iter 15) | 66.0% / 1361 | +7.0 | 95% | 10.1 | [repo](https://huggingface.co/Johnathan-aguilar-350/rl_e8_c17_recipe_v2_trainseed01) |
+| `rl_e8_c4_recipe_v2_trainseed01` | 70.0% / 1159 | 72.5% / 1103 (iter 55) | 68.0% / 1059 | +2.5 | 81% | 9.9 | [repo](https://huggingface.co/Johnathan-aguilar-350/rl_e8_c4_recipe_v2_trainseed01) |
+| `rl_e14_c06_recipe_v2_trainseed01` | 56.0% / 743 | 71.5% / 1302 (iter 30) | 70.0% / 1157 | +15.5 | 91% | 10.1 | [repo](https://huggingface.co/Johnathan-aguilar-350/rl_e14_c06_recipe_v2_trainseed01) |
+| `rl_e14_c17_recipe_v2_trainseed01` | 64.5% / 1260 | 75.0% / 1269 (iter 55) | 72.5% / 1357 | +10.5 | 90% | 11.6 | [repo](https://huggingface.co/Johnathan-aguilar-350/rl_e14_c17_recipe_v2_trainseed01) |
+| `rl_e14_c4_recipe_v2_trainseed01` | 66.5% / 1070 | 73.0% / 971 (iter 50) | 70.5% / 1066 | +6.5 | 74% | 11.2 | [repo](https://huggingface.co/Johnathan-aguilar-350/rl_e14_c4_recipe_v2_trainseed01) |
+
+- Observations: every cell improves over its own prompted start, with the weakest start (0.6B) gaining most; best
+  checkpoints land within 70.5–75% for all cells, i.e. training mostly closes the gap between controller sizes.
+  The 0.6B/1.7B controllers drift toward always-CONTINUE (88–95%), raising cost; the 4B keeps a mixed policy
+  (ANSWER ~13–17%, BACKTRACK ~5–8%) and is the cheapest (~1,000–1,100 tok). Last trails best by 2.5–5 pts in every
+  cell, so the predeclared selection matters. The 14B executor helps the 1.7B/4B controllers by ~0.5–4 pts best-vs-best
+  (within noise for the 4B). Total wall time ~21.7 h for both blocks.
 
 ## 4. Experiments still to do
 
