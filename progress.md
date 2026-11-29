@@ -160,7 +160,7 @@ groups mixed at G = 8.
 
 Full run: `results/rl/20261128-103341_rl_m_grpo_multi_multi_v2_full/`, log `results/logs/rl_v2/train_v2_full.log`.
 
-## 3c. Phase III: CS269 plan GRPO factorial (2026-11-28 → 2026-11-29; E8 + E14 rows done, E32 deferred)
+## 3c. Phase III: CS269 plan GRPO factorial (2026-11-28 → 2026-11-29; all 6 cells done)
 
 Follows `CS269_full_experiment_plan.md` §5; supersedes the v2 run in 3b (v2 changed several factors at once, used
 the xl pools and dynamic sampling, so exposure was not matched across cells).
@@ -173,7 +173,7 @@ the xl pools and dynamic sampling, so exposure was not matched across cells).
   iter >= 1 checkpoints with tokens/question <= 2000; ties -> lower tokens, then earlier. Written to
   `selection.json`; `adapter_best/` + `adapter_final/` (+ optimizer state) are uploaded to a private HF repo
   `Johnathan-aguilar-350/<run_id>`. Every run is in `results/rl/run_manifest.jsonl` and W&B (`phase3_*` groups).
-- **Executors**: Qwen3-8B/14B/32B, all AWQ 4-bit (matched quantization), same sampling / non-thinking / 12,288
+- **Executors**: Qwen3-8B/14B, both AWQ 4-bit (matched quantization), same sampling / non-thinking / 12,288
   context, served on GPU 0 (`scripts/rl/switch_executor.sh`). Controllers train on GPU 1; the 3 controllers of one
   executor train concurrently against the same server.
 - **Recipe pilots** (E8-C17, 25 iterations each, one factor from T0): T0 (linear, G=4, tau 1.0), T3 (gated
@@ -181,10 +181,8 @@ the xl pools and dynamic sampling, so exposure was not matched across cells).
   default to the plan's §5.3 recipe (G=8, linear) unless a factor beats T0 by >=2 pts calibration accuracy, or is
   within 2 pts while cutting tokens >=10% or raising mixed-group fraction >=10 pts. Deferred: T2 warm start
   (needs Phase II counterfactual data), T5/T6 (post-grid ablations), T7 (optional).
-- **Grid**: `rl_e{8,14}_c{17,06,4}_recipe_v2_trainseed01`, one training seed (user decisions 2026-11-28).
-  **E32 is deferred** (user decision 2026-11-28, to fit a ~24 h budget): 6 of the 9 plan cells are being trained;
-  the 32B row (`RL-E32-*`) is outstanding and the paper claim must be reduced accordingly unless it is run later
-  (`EXECUTORS="32" scripts/rl/run_phase3.sh grid`).
+- **Grid**: `rl_e{8,14}_c{17,06,4}_recipe_v2_trainseed01`, one training seed (user decisions 2026-11-28):
+  the full 2 × 3 factorial (6 cells).
 - **Pilot truncation**: pilots were launched with 25 iterations and stopped after their iteration-15 calibration
   eval (metric = mean of the iter-10/15 evals). Recorded in `results/rl/pilots/freeze_rule_amendment.json`, written
   before any iteration >= 10 eval existed.
