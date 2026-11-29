@@ -7,7 +7,7 @@
 ## 1. Research questions
 
 1. Does retrieving historical state–action–outcome experience improve inference-time reasoning control over question retrieval, random retrieval, and no memory?
-2. Does executor capacity (Qwen3-8B, 14B, 32B) change the effectiveness of Jev-controlled reasoning and the utility of branching/backtracking?
+2. Does executor capacity (Qwen3-8B, 14B) change the effectiveness of Jev-controlled reasoning and the utility of branching/backtracking?
 3. How do executor capacity and controller capacity (Qwen3-0.6B, 1.7B, 4B) interact in multi-turn GRPO training?
 4. Does multi-turn learning improve intervention selection beyond prompting, contextual bandits, single-intervention learning, and simple static policies?
 5. Which configurations improve the end-to-end accuracy–compute frontier, and why do others fail?
@@ -18,10 +18,10 @@
 
 ### 2.1 Models and action interface
 
-- Frozen executors: Qwen3-8B, Qwen3-14B, Qwen3-32B. Existing executor is Qwen3-8B-AWQ. Verify availability and pin exact checkpoints, quantization, chat templates, thinking mode and serving versions. Use equivalent quantization across sizes for the main comparison; if not feasible, document the confound and rerun an anchor in matched precision.
+- Frozen executors: Qwen3-8B, Qwen3-14B. Existing executor is Qwen3-8B-AWQ. Verify availability and pin exact checkpoints, quantization, chat templates, thinking mode and serving versions. Use equivalent quantization across sizes for the main comparison; if not feasible, document the confound and rerun an anchor in matched precision.
 - Controllers: Jev (frozen API), prompted or LoRA-trained Qwen3-0.6B, 1.7B, 4B with thinking disabled; LinUCB as a lightweight learned baseline.
 - Shared v2 actions: CONTINUE, BRANCH (one fork, at most two paths), BACKTRACK (one checkpoint), ANSWER (soft finish). VERIFY remains disabled in the main study because the earlier verifier did not improve outcomes. Preserve the action masks, segment boundaries, stop conditions, answer selector and hard budgets across all matched methods.
-- All GRPO controllers are trained separately against their designated frozen executor. Do not treat a controller trained on 8B and transferred to 32B as a substitute for the 32B-trained configuration.
+- All GRPO controllers are trained separately against their designated frozen executor. Do not treat a controller trained on 8B and transferred to 14B as a substitute for the 14B-trained configuration.
 - Log the actual executor and controller input/output tokens, cached tokens, calls, latency, GPU time, selector overhead, retrieval overhead and Jev API cost. Distinguish executor generation savings from end-to-end savings. Report total work and wall-clock time separately.
 
 ### 2.2 Data and split protocol
@@ -38,12 +38,25 @@
 | MATH pooled dev | 300 | Comparative development evaluation |
 | GPQA-dev | 100 | Development / cross-domain transfer |
 | Game24-dev | 100 | Comparative development evaluation |
-| math_heldout | 500 | Locked final evaluation |
+| math_heldout | 1,000 (expanded from 500) | Locked final evaluation |
 | game24_heldout | 100 | Locked final evaluation |
+| compmath_heldout | ~150 | Locked final evaluation (AIME 2025/2026, HMMT Feb 2025/2026, AMC 2023) |
+| countdown_heldout | ~300–500 | Locked final evaluation (OOD sibling of Game24) |
+| olympiad_heldout | ~500 | Locked final evaluation (OlympiadBench math, text-only, English, open-ended) |
+
+**Expanded final evaluation set (added 2026-11-29).** The original two held-out splits (600 questions, two domains) are too small and too narrow for final claims across six cells, so three new splits were added and `math_heldout` was doubled. Fresh data is limited: Game24 is exhausted (`24.csv` holds all 1,362 solvable 1–13 puzzles and every row is already assigned), and GPQA is exhausted (Diamond is seen; main and extended went into memory/dev). MATH test still has ~4,000 problems outside MATH-500 and the original `math_heldout`.
+
+- `math_heldout`: add 500 problems from the unused MATH test pool, same MATH-500 strata, disjoint from the existing 500. In-distribution; halves the MATH CI width.
+- `compmath_heldout`: hard competition math where BRANCH/BACKTRACK should matter most. The 2026 contests postdate Qwen3's training data and are the least contaminated.
+- `countdown_heldout`: Countdown with 3–4 numbers and new targets; the same search structure as Game24 with fresh puzzles.
+- `olympiad_heldout`: OlympiadBench `OE_TO_maths_en_COMP` (~674 problems), open-ended answers only, proof problems excluded; sample 500, or use all after deduplication. Gives hard-math power beyond ~150 contest problems.
+- The new splits are transfer/OOD for every method: none is used in RL training or calibration, and no configuration may be tuned on them.
+- Before freezing: confirm exact Hugging Face repos and revisions; build and validate answer checkers (integer/expression for contests, an expression verifier for Countdown, a symbolic equivalence checker for OlympiadBench's expressions, intervals, tuples and units, validated on a hand-checked sample); check disjointness against all train/memory/calibration/dev/seen splits, including normalized-text near-duplicates (MATH vs AMC/AIME/OlympiadBench, OlympiadBench vs the contest split) and equivalent Countdown/Game24 operand permutations; record and drop overlaps; write `data/splits/*_heldout.json` and register them in `configs/base.yaml`.
+- Optional if compute allows: an Omni-MATH sample, and a non-math transfer set (MMLU-Pro STEM sample, SuperGPQA or ZebraLogic, ~300) to replace GPQA as the cross-domain check.
 
 MATH-500, AIME 2024, GPQA Diamond and Game24 rows 900–999 have previously been inspected; report only as secondary/seen benchmarks. The final held-out Game24 rows are 1100–1199 and may be harder. Verify exact IDs, normalized text/near-duplicate overlap (including equivalent Game24 operand permutations), and training/calibration/dev/held-out disjointness before launching. Verify whether historical memory and RL pools overlap; disclose any overlap and keep all training evidence out of evaluation. GPQA is not in RL training; describe it as cross-domain development transfer, not untouched OOD testing.
 
-Use at least two evaluation seeds per arm (three preferable), shared question IDs and predeclared seed lists. Use at least two independent training seeds for key GRPO comparisons, ideally all nine cells. Never select the best test seed. Choose checkpoints on calibration only. Reserve held-out results until every final configuration is frozen.
+Use at least two evaluation seeds per arm (three preferable), shared question IDs and predeclared seed lists. Use at least two independent training seeds for key GRPO comparisons, ideally all six cells. Never select the best test seed. Choose checkpoints on calibration only. Reserve held-out results until every final configuration is frozen.
 
 ### 2.3 Existing results to retain
 
@@ -83,21 +96,21 @@ Keep Qwen3-8B fixed for this phase. This isolates memory rather than mixing memo
 
 **Deliverable:** Memory comparison table, action-divergence analysis, and defensible negative or positive finding. Do not discard the original study just because its hypothesis failed.
 
-## 4. Phase II — Jev executor scaling (8B, 14B, 32B)
+## 4. Phase II — Jev executor scaling (8B, 14B)
 
 ### 4.1 Required baseline matrix
 
-| Method | 8B | 14B | 32B |
-|---|---|---|---|
-| Standard CoT | J8-COT | J14-COT | J32-COT |
-| CONTINUE-only segmented executor | J8-C | J14-C | J32-C |
-| Fixed two paths | J8-F2 | J14-F2 | J32-F2 |
-| Jev full v2, no memory | J8-FULL | J14-FULL | J32-FULL |
-| Jev no BRANCH | J8-NBR | J14-NBR | J32-NBR |
-| Jev no BACKTRACK | J8-NBT | J14-NBT | J32-NBT |
-| Jev CONTINUE/ANSWER only | J8-CA | J14-CA | J32-CA |
+| Method | 8B | 14B |
+|---|---|---|
+| Standard CoT | J8-COT | J14-COT |
+| CONTINUE-only segmented executor | J8-C | J14-C |
+| Fixed two paths | J8-F2 | J14-F2 |
+| Jev full v2, no memory | J8-FULL | J14-FULL |
+| Jev no BRANCH | J8-NBR | J14-NBR |
+| Jev no BACKTRACK | J8-NBT | J14-NBT |
+| Jev CONTINUE/ANSWER only | J8-CA | J14-CA |
 
-All 21 cells are required development comparisons; reuse Phase I runs only when split, seed, model, and configuration match exactly. Run a small smoke test first (e.g., 20 per domain) and then the full dev suite. This phase does not require GRPO training.
+All 14 cells are required development comparisons; reuse Phase I runs only when split, seed, model, and configuration match exactly. Run a small smoke test first (e.g., 20 per domain) and then the full dev suite. This phase does not require GRPO training.
 
 ### 4.2 Counterfactual intervention audit (critical before RL scaling)
 
@@ -110,23 +123,22 @@ All 21 cells are required development comparisons; reuse Phase I runs only when 
 
 **Decision interpretation:** A larger model may improve intervention execution, but it may also reduce the need for interventions. If all sizes show weak intervention value, inspect checkpoint semantics, alternative-generation prompts and selector quality before attributing failure to controller capacity. Negative audit results do not cancel the requested scaling matrix.
 
-**Deliverable:** Accuracy–cost plots by executor size; intervention-value table for all three sizes; fresh Jev anchor for later RL comparisons.
+**Deliverable:** Accuracy–cost plots by executor size; intervention-value table for both sizes; fresh Jev anchor for later RL comparisons.
 
-## 5. Phase III — Multi-turn GRPO scaling (full 3 × 3 factorial)
+## 5. Phase III — Multi-turn GRPO scaling (full 2 × 3 factorial)
 
-### 5.1 All nine required trained configurations
+### 5.1 All six required trained configurations
 
 | Frozen main reasoner | Qwen3-0.6B controller | Qwen3-1.7B controller | Qwen3-4B controller |
 |---|---|---|---|
 | Qwen3-8B | RL-E8-C06 | RL-E8-C17 | RL-E8-C4 |
 | Qwen3-14B | RL-E14-C06 | RL-E14-C17 | RL-E14-C4 |
-| Qwen3-32B | RL-E32-C06 | RL-E32-C17 | RL-E32-C4 |
 
-Each cell is a separate LoRA multi-turn GRPO training run followed by evaluation. All nine are required, not just the diagonal or best controller at each scale. The old E8-C17 run serves as a pilot and must be rerun if the final recipe changes.
+Each cell is a separate LoRA multi-turn GRPO training run followed by evaluation. All six are required, not just the diagonal or best controller at each scale. The old E8-C17 run serves as a pilot and must be rerun if the final recipe changes.
 
 ### 5.2 Stabilize the training recipe before launching the grid
 
-Use E8-C17 as the initial diagnostic anchor, then validate the selected recipe on E14-C17 and E32-C17 using short calibration pilots. Change one factor at a time where feasible; do not compare a fully changed recipe against the old run and attribute improvement to one factor.
+Use E8-C17 as the initial diagnostic anchor, then validate the selected recipe on E14-C17 using short calibration pilots. Change one factor at a time where feasible; do not compare a fully changed recipe against the old run and attribute improvement to one factor.
 
 | ID | Change from anchor | Question |
 |---|---|---|
@@ -157,10 +169,10 @@ Use E8-C17 as the initial diagnostic anchor, then validate the selected recipe o
 
 | Control | Required coverage | Why |
 |---|---|---|
-| Prompted Qwen (B4) | All 9 executor/controller cells | Isolate improvement due to training |
-| LinUCB (new B3) | One per executor size (3) | Lightweight learned control baseline, trained on matched executor evidence |
-| Jev v2 (B2) | One per executor size (3), fresh session anchors | Strong non-RL baseline |
-| Single-intervention GRPO (B6) | Prefer all 9; minimum one fixed controller size across all 3 executors | Test value of repeated decisions |
+| Prompted Qwen (B4) | All 6 executor/controller cells | Isolate improvement due to training |
+| LinUCB (new B3) | One per executor size (2) | Lightweight learned control baseline, trained on matched executor evidence |
+| Jev v2 (B2) | One per executor size (2), fresh session anchors | Strong non-RL baseline |
+| Single-intervention GRPO (B6) | Prefer all 6; minimum one fixed controller size across both executors | Test value of repeated decisions |
 | Warm-start-only (B5) | All cells using warm start, at least evaluate saved initial adapter | Separate GRPO from supervised initialization |
 | CoT, fixed two paths, CONTINUE-only | Each executor size; reuse Phase II where matched | Static compute and fidelity baselines |
 
@@ -169,16 +181,16 @@ For B6, allow one learned intervention at a defined eligible boundary and then a
 ### 5.5 Execution order
 
 - [ ] Train/evaluate E8-C17 stabilized anchor; complete B6 and B4 at this anchor.
-- [ ] Train E14-C17 and E32-C17; validate executor scaling at fixed controller size.
+- [ ] Train E14-C17; validate executor scaling at fixed controller size.
 - [ ] Train E8-C06 and E8-C4; validate controller scaling at fixed executor size.
-- [ ] Train E14-C06, E14-C4, E32-C06, E32-C4; complete full factorial.
-- [ ] Complete all nine matched B4 evaluations and the three LinUCB baselines; complete B6 coverage and B5 evaluations as specified.
-- [ ] Repeat independent training seeds (all nine if feasible, otherwise anchor and principal comparisons), and run common evaluation seeds on MATH pooled 300, GPQA-dev 100, Game24-dev 100.
+- [ ] Train E14-C06, E14-C4; complete full factorial.
+- [ ] Complete all six matched B4 evaluations and the two LinUCB baselines; complete B6 coverage and B5 evaluations as specified.
+- [ ] Repeat independent training seeds (all six if feasible, otherwise anchor and principal comparisons), and run common evaluation seeds on MATH pooled 300, GPQA-dev 100, Game24-dev 100.
 - [ ] Measure scaling interaction: compare controller-size effects at each executor size and executor-size effects at each controller size, both raw accuracy and improvement relative to each cell's prompted baseline. Use paired differences and uncertainty; do not infer size causality if other settings changed.
 
 ## 6. Phase IV — Ablations and mechanisms
 
-Run all core ablations on a predeclared representative configuration (default E8-C17 for continuity) and the best calibration-selected configuration if different. Repeat action masking and B6 on one controller size across all executors where feasible. This avoids multiplying every expensive retraining ablation by nine while preserving the full main factorial.
+Run all core ablations on a predeclared representative configuration (default E8-C17 for continuity) and the best calibration-selected configuration if different. Repeat action masking and B6 on one controller size across all executors where feasible. This avoids multiplying every expensive retraining ablation by six while preserving the full main factorial.
 
 | ID | Experiment | Training required? | Main question |
 |---|---|---|---|
@@ -207,7 +219,7 @@ Evaluation-time masking measures reliance of the existing policy under a changed
 ## 7. Phase V — Accuracy–compute trade-off
 
 - [ ] Predeclare a common set of low/medium/high inference budgets on calibration (e.g., 0.5×, 1×, 2× the current nominal budget; enforce valid minimum finalization allowance).
-- [ ] Evaluate Jev, CoT, fixed two paths, prompted Qwen and GRPO at matched budgets for each executor; at minimum sweep all three executor sizes with C17 and the calibration-selected configuration, and report nominal-budget cost for all nine cells.
+- [ ] Evaluate Jev, CoT, fixed two paths, prompted Qwen and GRPO at matched budgets for each executor; at minimum sweep both executor sizes with C17 and the calibration-selected configuration, and report nominal-budget cost for all six cells.
 - [ ] Report both actual realized compute and nominal cap. Include controller input/output tokens, executor prefill/decode, KV-cache reuse, selector, failed attempts and rollback regeneration; tokens across different model sizes are not equivalent compute units.
 - [ ] Plot accuracy against executor-generated tokens, total processed tokens, measured accelerator-seconds and end-to-end latency. Report monetary cost separately when comparable; hosted Jev hardware is unknown, so do not invent its FLOPs or GPU time.
 - [ ] Separate training cost (GPU-hours, rollout tokens) from inference cost. Show Pareto frontiers and paired accuracy/cost deltas. Do not call a lower-accuracy method superior solely because it uses fewer executor tokens.
@@ -218,20 +230,21 @@ Evaluation-time masking measures reliance of the existing policy under a changed
 
 - [ ] Save exact code commit, model revisions, quantization, prompts, action definitions, data hashes, budgets, reward coefficients, adapters, calibration selection rule, seeds, selector and metrics.
 - [ ] Audit all training/memory/pilot/calibration contamination; verify held-out sets are still untouched.
-- [ ] Freeze all nine GRPO cells and their baseline configs before any held-out results are examined.
+- [ ] Freeze all five held-out split files (IDs, source revisions, answer checkers, overlap audit) before any held-out result is viewed.
+- [ ] Freeze all six GRPO cells and their baseline configs before any held-out results are examined.
 
 ### Final runs
 
-Evaluate on `math_heldout` (500) and `game24_heldout` (100), using identical question IDs and evaluation seeds across methods.
+Evaluate on the expanded held-out set (§2.2, ~2,200 questions): `math_heldout` (1,000), `game24_heldout` (100), `compmath_heldout` (~150), `countdown_heldout` (~300–500) and `olympiad_heldout` (~500), using identical question IDs and evaluation seeds across methods. This is roughly 3.7× the compute of the original 600-question set (OlympiadBench problems are long), so re-estimate final-eval GPU time from measured dev throughput before launching.
 
 | Family | Required configurations |
 |---|---|
 | Experience-guided | Jev no memory, question memory, state memory, random memory (8B) |
-| Static baselines | CoT, CONTINUE-only, fixed two paths for 8B/14B/32B |
-| Jev | Full v2 for 8B/14B/32B; no-BRANCH/no-BACKTRACK for core action claims |
-| Prompted Qwen | All nine executor/controller combinations |
-| Multi-turn GRPO | All nine executor/controller combinations |
-| LinUCB | All three executor sizes |
+| Static baselines | CoT, CONTINUE-only, fixed two paths for 8B/14B |
+| Jev | Full v2 for 8B/14B; no-BRANCH/no-BACKTRACK for core action claims |
+| Prompted Qwen | All six executor/controller combinations |
+| Multi-turn GRPO | All six executor/controller combinations |
+| LinUCB | Both executor sizes |
 | Single-intervention GRPO | Predeclared B6 coverage from Phase III |
 | Ablations | Core A1–A7 where applicable for representative and selected configurations |
 
@@ -239,7 +252,7 @@ Run fresh Jev anchors in each relevant evaluation session to detect drift. Do no
 
 ### Statistical reporting
 
-- Accuracy per dataset, macro domain mean and pooled accuracy (clearly distinguished), sample size, seeds and mean/SD across independent runs.
+- Accuracy per dataset, macro domain mean and pooled accuracy (clearly distinguished), sample size, seeds and mean/SD across independent runs. For the held-out set, report each of the five splits, a five-split macro mean, and the original `math_heldout` + `game24_heldout` macro mean so the earlier definition stays reportable; label the three new splits as transfer/OOD.
 - Paired bootstrap 95% CIs for accuracy differences and cost differences, resampling problem IDs jointly across methods; account for repeated seeds/training replicas rather than treating them as independent questions. For single paired binary runs, McNemar test and fixed/broken counts are useful. Predeclare primary contrasts and adjust multiple-comparison claims (e.g., Holm); label other comparisons exploratory.
 - Primary contrasts: state memory vs no memory at 8B; Jev vs static baselines at each executor size; GRPO vs matched prompted policy in each cell; multi-turn vs single-intervention at fixed controller size across executor sizes; GRPO vs Jev at matched compute. Report effect sizes and uncertainty even when not significant.
 - For scale interactions, report differences of paired improvements rather than comparing whether individual p-values cross a significance threshold. Do not interpret overlapping confidence intervals as proof of equivalence.
@@ -265,7 +278,6 @@ Use a separate held-out table without GPQA-dev.
 |---|---|---|---|---|---|---|
 | 8B | — | — | — | — | — | — |
 | 14B | — | — | — | — | — | — |
-| 32B | — | — | — | — | — | — |
 
 ### Table 3 — Full GRPO scaling results (repeat per domain and macro mean)
 
@@ -277,11 +289,8 @@ Use a separate held-out table without GPQA-dev.
 | 14B | 0.6B | — | — | — | — | — | — |
 | 14B | 1.7B | — | — | — | — | — | — |
 | 14B | 4B | — | — | — | — | — | — |
-| 32B | 0.6B | — | — | — | — | — | — |
-| 32B | 1.7B | — | — | — | — | — | — |
-| 32B | 4B | — | — | — | — | — | — |
 
-Additional tables: intervention audit by executor/action; B6 vs M; A1–A7; training cost and stability. Figures: accuracy–cost frontier, 3×3 heatmaps of accuracy and improvement over prompted, action distribution by decision index, training curves, and recovery/harm with uncertainty.
+Additional tables: intervention audit by executor/action; B6 vs M; A1–A7; training cost and stability. Figures: accuracy–cost frontier, 2×3 heatmaps of accuracy and improvement over prompted, action distribution by decision index, training curves, and recovery/harm with uncertainty.
 
 ## 10. Implementation and compute management
 
@@ -289,14 +298,14 @@ Existing entry points: `scripts/rl/{make_rl_splits,audit_interventions,paired_tr
 
 - [ ] Extend config overrides to explicitly set executor model, controller model, seed and output directory. Verify tokenizer/action-digit mappings and checkpoint logits for every controller size; test masks and exact KL/ratio initialization.
 - [ ] Use unique run IDs such as `rl_e14_c06_recipe_v2_trainseed01`; never overwrite pilot artifacts. Persist results outside ephemeral instance storage and maintain a run manifest.
-- [ ] Benchmark one small run per executor size for GPU memory, rollout throughput and controller overhead. Frozen executor serving and controller training may require separate devices, especially 32B plus 4B. Quantization, context length and concurrency determine actual memory; measure rather than assume fit.
+- [ ] Benchmark one small run per executor size for GPU memory, rollout throughput and controller overhead. Frozen executor serving and controller training may require separate devices, especially 14B plus 4B. Quantization, context length and concurrency determine actual memory; measure rather than assume fit.
 - [ ] Batch rollouts, use prefix caching where compatible, and parallelize independent cells without changing evaluation semantics. Track failed/restarted jobs and cost.
-- [ ] The historical 8B×1.7B run took 2h15m with G=4 and one pass; this is not a reliable runtime estimate for G=8 or larger executors. Estimate total GPU-hours from measured rollout throughput and training overhead after pilots. Nine main cells × two training seeds = 18 multi-turn runs before ablations; B6, warm starts and tuning add substantial work.
+- [ ] The historical 8B×1.7B run took 2h15m with G=4 and one pass; this is not a reliable runtime estimate for G=8 or larger executors. Estimate total GPU-hours from measured rollout throughput and training overhead after pilots. Six main cells × two training seeds = 12 multi-turn runs before ablations; B6, warm starts and tuning add substantial work.
 
 ### Priority if the deadline becomes binding
 
 1. Complete Phase I and Jev scaling, including the counterfactual audit.
-2. Stabilize one shared GRPO recipe and complete the nine requested main cells, with all nine prompted controls.
+2. Stabilize one shared GRPO recipe and complete the six requested main cells, with all six prompted controls.
 3. Complete LinUCB at all executor sizes, single-intervention comparison at fixed C17 across sizes, core action masks, and clean held-out evaluation.
 4. Add additional independent training seeds, extended B6 coverage, no-cost and checkpoint retraining, and budget sweeps. Prioritize these over optional transfer, extra memory variants, or extensive hyperparameter sweeps.
 
@@ -305,8 +314,8 @@ This priority order is a contingency, not permission to silently omit a requeste
 ## 11. Paper completion criteria
 
 - [ ] Original memory hypothesis evaluated against relevant and random controls; negative findings retained.
-- [ ] Jev compared using all three executor sizes with matched static baselines.
-- [ ] Full nine-cell GRPO factorial completed with matched prompted baselines.
+- [ ] Jev compared using both executor sizes with matched static baselines.
+- [ ] Full six-cell GRPO factorial completed with matched prompted baselines.
 - [ ] Evidence for or against selective branching/backtracking, including whether executor capability or controller learning is the limiting factor.
 - [ ] Multi-turn vs single-intervention comparison and relevant ablations.
 - [ ] Locked held-out evaluation, uncertainty, end-to-end cost accounting, reproducible configs and code.

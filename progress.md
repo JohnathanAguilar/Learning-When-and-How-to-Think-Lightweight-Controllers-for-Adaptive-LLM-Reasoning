@@ -249,9 +249,45 @@ come before the optional variants.
 10. **A3 (no compute penalty)**: retrain with `reward.lam=0`.
 
 ### D. Final evaluation (only after configs are frozen)
-11. Freeze configs. Evaluate on **`math_heldout` (500) and `game24_heldout` (100)** vs B4 / LinUCB / B2 v2 (B2 v2
-    rerun in the same session), with paired bootstrap. GPQA Diamond / MATH-500 / Game24 900–999 are SEEN and
-    secondary only.
+11. Freeze configs. Evaluate on the **expanded final evaluation set below** (~2,200 questions) vs B4 / LinUCB /
+    B2 v2 (B2 v2 rerun in the same session), with paired bootstrap. GPQA Diamond / MATH-500 / AIME 2024 / Game24
+    900–999 are SEEN and secondary only.
+
+#### Expanded final evaluation set (decided 2026-11-29; supersedes plan §8's two-set held-out)
+The plan's `math_heldout` (500) + `game24_heldout` (100) is too small and too narrow for final claims across 9
+cells. Fresh data is limited: **Game24 is exhausted** (`24.csv` has all 1,362 solvable 1–13 puzzles and every row
+is already in train/memory/dev/seen-test/held-out) and **GPQA is exhausted** (Diamond is seen; main and extended
+went into memory/dev). MATH test still has ~4,000 problems outside MATH-500 and `math_heldout`.
+
+| Split | Size | Source | Role |
+|---|---:|---|---|
+| `math_heldout` | 500 → **1,000** | MATH test minus MATH-500, MATH-500 strata (add 500 from the unused ~4,000, disjoint from the existing 500) | In-distribution; halves MATH CI width |
+| `game24_heldout` | 100 | `24.csv` rows 1100–1199 (unchanged; harder than 900–999) | In-distribution search task |
+| `compmath_heldout` (new) | ~150 | AIME 2025 + AIME 2026, HMMT Feb 2025 + Feb 2026, AMC 2023 | Hard competition math where BRANCH/BACKTRACK should matter most; 2026 contests postdate Qwen3's training data |
+| `countdown_heldout` (new) | ~300–500 | Countdown, 3–4 numbers, new targets | Out-of-distribution sibling of Game24 (same search structure, fresh puzzles) |
+| `olympiad_heldout` (new) | ~500 | OlympiadBench, math, text-only, English, open-ended answers only (`OE_TO_maths_en_COMP`, ~674 problems; sample 500 or use all after dedup); proof problems excluded | Larger hard-math set, so hard-problem CIs don't rest on ~150 contest problems |
+
+Report per split, a macro mean over the five splits, and the original two-split macro mean (so the plan's
+definition stays reportable). The new splits are transfer/OOD for every method: none is in RL training or
+calibration, and no config may be tuned on them. Use the same question IDs and the same 2–3 predeclared eval
+seeds for every arm.
+
+Before anything runs on these sets:
+- [ ] Confirm each source dataset is available on Hugging Face (exact repo + revision) and loads with an answer
+      checker. AIME/HMMT/AMC need integer/expression answer checking; Countdown needs an expression verifier like
+      Game24's. OlympiadBench answers include expressions, intervals, tuples and units, so it needs a symbolic
+      checker (e.g. its official judge or a math-verify-style equivalence check), validated on a hand-checked sample.
+- [ ] Check disjointness against every train / memory / calibration / dev / seen split, including normalized-text
+      near-duplicates (MATH vs AMC/AIME/OlympiadBench, and OlympiadBench vs the contest split) and equivalent Countdown/Game24 operand permutations. Record the overlap
+      counts and drop any overlapping items.
+- [ ] Write the split files to `data/splits/*_heldout.json` (seed, source, note, created date) and register them in
+      `configs/base.yaml`. **Freeze them before any held-out result is viewed.** Never run them during development.
+- [ ] Re-estimate final-eval compute: ~30 method arms × 2–3 seeds × ~2,200 questions, about 3.7× the original
+      600-question set. OlympiadBench problems are long and hard, so expect more tokens per question than MATH.
+
+Optional additions if compute allows: an Omni-MATH sample, and a non-math transfer set (MMLU-Pro STEM sample, SuperGPQA or ZebraLogic,
+~300) to replace GPQA as the cross-domain check.
+
 12. Report the accuracy-cost frontier (budgets / λ), controller overhead (~840 prompt tok and 0.18 s per decision
     for 1.7B), action frequencies, checkpoint positions, rollback recovery and harm, budget-forced stops, and
     selector oracle vs selected accuracy.
