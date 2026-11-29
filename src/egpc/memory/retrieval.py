@@ -53,9 +53,10 @@ class Hit:
 
 
 def domain_for(dataset_kind: str) -> str:
-    """Evaluation dataset kind -> memory domain (MATH-500 / AIME / MATH dev use the MATH memory)."""
+    """Evaluation dataset kind -> memory domain (MATH-500 / AIME / MATH dev / competition math / OlympiadBench use
+    the MATH memory; Countdown, the same search task with other numbers and targets, uses the Game24 memory)."""
     k = dataset_kind.lower()
-    return "gpqa" if "gpqa" in k else "game24" if "game24" in k else "math"
+    return "gpqa" if "gpqa" in k else "game24" if ("game24" in k or "countdown" in k) else "math"
 
 
 def file_sha256(path: Path) -> str:

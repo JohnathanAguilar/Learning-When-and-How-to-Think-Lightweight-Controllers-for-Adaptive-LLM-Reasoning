@@ -1,8 +1,8 @@
 # Final evaluation: experiment phases
 
 Every arm runs on the five final held-out splits (2,163 questions; built by `scripts/make_heldout_splits.py`,
-audit in `data/splits/heldout_audit.json`), with identical question IDs and the same 2–3 predeclared evaluation
-seeds. Configurations are frozen before any held-out result is viewed.
+audit in `data/splits/heldout_audit.json`), with identical question IDs and one predeclared evaluation seed
+(seed 0, decided 2026-11-29). Configurations are frozen before any held-out result is viewed.
 
 | Split | Size |
 |---|---:|

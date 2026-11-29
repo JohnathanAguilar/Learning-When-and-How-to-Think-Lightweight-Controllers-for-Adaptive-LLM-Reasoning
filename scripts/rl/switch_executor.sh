@@ -5,7 +5,7 @@
 set -euo pipefail
 SIZE="$1"
 FORCE="${2:-}"
-CFG="configs/executor_server_e${SIZE}.yaml"
+CFG="${CFG:-configs/executor_server_e${SIZE}.yaml}"   # CFG=... overrides (e.g. the eval configs)
 MODEL="Qwen/Qwen3-${SIZE}B-AWQ"
 cd "$(dirname "$0")/../.."
 [ -f "$CFG" ] || { echo "no $CFG"; exit 1; }

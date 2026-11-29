@@ -215,6 +215,30 @@ the xl pools and dynamic sampling, so exposure was not matched across cells).
   cell, so the predeclared selection matters. The 14B executor helps the 1.7B/4B controllers by ~0.5–4 pts best-vs-best
   (within noise for the 4B). Total wall time ~21.7 h for both blocks.
 
+## 3d. Final evaluation Phase 1 (2026-11-29; done)
+
+Experience-guided reasoning, Jev and static baselines on the five held-out splits (2,163 questions), eval seed 0
+only (decided 2026-11-29), 15 arms (9 with 8B, 6 with 14B), 32,445 episodes, 0 errors. Full report with CIs,
+fixes/breaks, actions and caveats: `results/final/phase1/report.md` (`scripts/final/phase1_report.py`; CSVs alongside).
+
+| Arm | 8B macro | 14B macro |
+|---|---:|---:|
+| CoT | 54.6 | 52.1 |
+| CONTINUE-only | 53.2 | 54.6 |
+| Fixed two paths | 58.3 | 59.0 |
+| Jev (no memory) | 56.8 | 58.1 |
+| Jev no-BRANCH / no-BACKTRACK | 53.8 / 57.0 | 53.7 / 57.0 |
+| Jev + question / state / random memory | 56.6 / 56.2 / 56.9 | — |
+
+- Primary contrasts (Holm over 7): Jev beats CONTINUE-only at both sizes (+3.6, +3.5 pts) and CoT at 14B (+5.9);
+  Jev vs CoT at 8B (+2.2) and Jev vs fixed two paths (−1.4, −0.9; fixed two paths uses ~1.6–1.8× the tokens) are not
+  significant. State memory vs no memory at 8B: −0.6 [−2.5, +1.3], so the memory hypothesis stays negative on
+  held-out; random memory matches real memory.
+- BRANCH carries Jev's gain (no-BRANCH −3.0 / −4.4, mostly Game24 and Countdown); BACKTRACK adds nothing measurable.
+- 14B CoT on Game24 (25%) is real model behaviour (uses numbers twice / invents them), not grading.
+- Run notes: request concurrency raised 16 → 32 mid-run; from 17:32 UTC the 14B block ran on GPU 1
+  (`vllm_executor_gpu1`, port 8001) alongside the 8B block.
+
 ## 4. Experiments still to do
 
 Listed in priority order. Plan §7–8: matched bandit, prompted, single-intervention and multi-turn comparisons

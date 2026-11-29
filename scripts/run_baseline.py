@@ -56,6 +56,8 @@ async def main() -> int:
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="override a method key (dotted, YAML value), e.g. controller.adapter=results/rl/x/adapter_final")
     ap.add_argument("--tag", default=None, help="suffix for the run directory name")
+    ap.add_argument("--executor-model", default=None, help="override the executor model (e.g. Qwen/Qwen3-14B-AWQ)")
+    ap.add_argument("--results-dir", default=None, help="override base.yaml results_dir")
     args = ap.parse_args()
 
     cfg = load_config(args.method)
@@ -77,6 +79,10 @@ async def main() -> int:
                 b["max_path_tokens"] = n
     if args.seed is not None:
         base["seed"] = args.seed
+    if args.executor_model:
+        ex["model"] = args.executor_model
+    if args.results_dir:
+        base["results_dir"] = args.results_dir
     if args.concurrency:
         ex["concurrency"] = args.concurrency
     seed = base["seed"]

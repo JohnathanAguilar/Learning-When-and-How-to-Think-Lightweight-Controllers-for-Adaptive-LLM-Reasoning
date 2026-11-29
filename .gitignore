@@ -23,3 +23,7 @@ results/logs/*
 !data/memory/memory_v*.jsonl
 !data/memory/memory_v*.meta.json
 data/memory/*.records.jsonl
+# final-eval raw runs (full traces, ~GBs); report + CSVs are committed
+results/final/*/e*/
+results/final/*/_aborted/
+results/final/smoke*/
