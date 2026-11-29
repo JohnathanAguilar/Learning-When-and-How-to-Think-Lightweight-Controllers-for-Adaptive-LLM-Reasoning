@@ -66,7 +66,7 @@ class MathGrader:
 _FRAC = re.compile(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}")
 
 
-def game24_normalize(expr: str) -> str:
+def game24_normalize(expr: str, target: int = 24) -> str:
     s = expr
     for a, b in (("\\times", "*"), ("\\cdot", "*"), ("\\div", "/"), ("×", "*"), ("÷", "/"), ("−", "-"),
                  ("\\left", ""), ("\\right", ""), ("$", "")):
@@ -78,19 +78,19 @@ def game24_normalize(expr: str) -> str:
     s = s.replace("{", "(").replace("}", ")").replace("[", "(").replace("]", ")")
     if "=" in s:                                       # "expr = 24" or "24 = expr"
         sides = [x.strip() for x in s.split("=") if x.strip()]
-        s = next((x for x in sides if x.replace(" ", "") != "24"), sides[0] if sides else "")
+        s = next((x for x in sides if x.replace(" ", "") != str(target)), sides[0] if sides else "")
     return s.strip()
 
 
-def game24_check(expr: str | None, numbers: str | None = None) -> tuple[bool, str]:
-    """Valid iff only + - * / and parentheses over integers, uses exactly `numbers` (if given), equals 24."""
+def game24_check(expr: str | None, numbers: str | None = None, target: int = 24) -> tuple[bool, str]:
+    """Valid iff only + - * / and parentheses over integers, uses exactly `numbers` (if given), equals `target`."""
     import ast
     from fractions import Fraction
 
     if not expr:
         return False, "no_answer"
     try:
-        tree = ast.parse(game24_normalize(expr), mode="eval")
+        tree = ast.parse(game24_normalize(expr, target), mode="eval")
     except SyntaxError:
         return False, "unparseable"
     used: list[int] = []
@@ -120,7 +120,7 @@ def game24_check(expr: str | None, numbers: str | None = None) -> tuple[bool, st
         return False, f"disallowed:{exc}"
     if numbers is not None and sorted(used) != sorted(int(x) for x in numbers.split()):
         return False, "wrong_numbers"
-    return value == 24, ("ok" if value == 24 else "not_24")
+    return value == target, ("ok" if value == target else f"not_{target}")
 
 
 class Game24Grader:
@@ -143,6 +143,34 @@ class Game24Grader:
         nums = [re.findall(r"\d+", game24_normalize(x)) for x in (a, b)]
         return (sorted(nums[0]) == sorted(nums[1]) and game24_check(a, " ".join(nums[0]))[0]
                 and game24_check(b, " ".join(nums[1]))[0])
+
+
+def countdown_gold(numbers: list[int], target: int) -> str:
+    return f"{' '.join(map(str, numbers))} | {target}"
+
+
+def parse_countdown_gold(gold: str) -> tuple[str, int]:
+    nums, target = gold.split("|")
+    return nums.strip(), int(target)
+
+
+class CountdownGrader:
+    """Countdown: gold is "n1 n2 n3[ n4] | target"; the expression must use each number once and equal target."""
+    name = "countdown_check"
+    answer_stem = "Therefore, the final expression is $\\boxed{"
+
+    def extract(self, text: str | None) -> str | None:
+        return MathGrader().extract(text)
+
+    def grade(self, pred: str | None, gold: str) -> tuple[bool, str]:
+        nums, target = parse_countdown_gold(gold)
+        ok, why = game24_check(pred, nums, target)
+        return ok, f"countdown:{why}"
+
+    def equivalent(self, a: str | None, b: str | None) -> bool:
+        if a is None or b is None:
+            return False
+        return game24_normalize(a, 0).replace(" ", "") == game24_normalize(b, 0).replace(" ", "")
 
 
 class ChoiceGrader:
@@ -168,8 +196,10 @@ class ChoiceGrader:
 def grader_for(kind: str):
     if kind in ("gsm8k", "aime2024"):
         return GSM8KGrader()
-    if kind in ("math_train", "math500", "math_test"):
+    if kind in ("math_train", "math500", "math_test", "compmath", "olympiadbench"):
         return MathGrader()
+    if kind == "countdown":
+        return CountdownGrader()
     if kind == "game24":
         return Game24Grader()
     if kind in ("gpqa_diamond", "gpqa_dev", "gpqa_memory"):

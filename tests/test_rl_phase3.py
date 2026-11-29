@@ -127,3 +127,30 @@ def test_eval_at_start_and_end_hooks(monkeypatch, tmp_path):
     sel = json.loads((tmp_path / "selection.json").read_text())
     assert sel["best"]["iter"] == 7 and sel["initial"]["iter"] == 0
     assert (tmp_path / "adapter_best" / "iteration.txt").read_text() == "7"
+
+
+def test_countdown_grader_and_solver():
+    from egpc.data.benchmarks import countdown_solvable
+    from egpc.selection.math_grader import CountdownGrader, countdown_gold, game24_check, grader_for
+
+    g = CountdownGrader()
+    gold = countdown_gold([44, 19, 35], 98)
+    assert g.grade("44 + 19 + 35", gold)[0]
+    assert g.grade("(44 + 19 + 35) = 98", gold)[0]
+    assert not g.grade("44 + 19", gold)[0]                      # must use every number
+    assert g.grade("44 + 19 + 36", gold)[1] == "countdown:wrong_numbers"
+    assert countdown_solvable([44, 19, 35], 98) and not countdown_solvable([1, 1, 1], 100)
+    assert game24_check("4*6", "4 6")[0]                         # Game24 default unchanged
+    assert isinstance(grader_for("countdown"), CountdownGrader)
+    assert grader_for("compmath").name == grader_for("olympiadbench").name == "math_verify"
+
+
+def test_heldout_manifests_frozen_and_disjoint():
+    from egpc.data.splits import load_manifest
+
+    m = {n: set(load_manifest(n)["ids"]) for n in ("math_heldout", "math_heldout_1000", "game24_heldout",
+                                                    "compmath_heldout", "olympiad_heldout", "countdown_heldout")}
+    assert m["math_heldout"] <= m["math_heldout_1000"] and len(m["math_heldout_1000"]) == 1000
+    assert (len(m["compmath_heldout"]), len(m["olympiad_heldout"]), len(m["countdown_heldout"])) == (163, 500, 400)
+    for train in ("math_rl_train", "math_rl_cal", "math_rl_train_xl", "math_memory", "game24_rl_train_xl"):
+        assert not set(load_manifest(train)["ids"]) & m["math_heldout_1000"]

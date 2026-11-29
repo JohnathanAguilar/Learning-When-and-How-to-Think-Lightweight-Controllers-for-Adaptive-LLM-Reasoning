@@ -270,6 +270,17 @@ definition stays reportable). The new splits are transfer/OOD for every method: 
 calibration, and no config may be tuned on them. Use the same question IDs and the same 2–3 predeclared eval
 seeds for every arm.
 
+**Built 2026-11-29** (`scripts/make_heldout_splits.py`, audit `data/splits/heldout_audit.json`, registered in
+`configs/base.yaml`): `math_heldout_1000` 1,000 (frozen 500 + 500 new), `game24_heldout` 100, `compmath_heldout` 163
+(AIME 2025 30, AIME 2026 30, HMMT Feb 2025 30, HMMT Feb 2026 33, AMC 2023 40), `olympiad_heldout` 500 (437 numerical,
+51 expression, 8 tuple, 4 interval), `countdown_heldout` 400 (200 × 3 numbers, 200 × 4 numbers): **2,163 questions**.
+Sources pinned to exact HF revisions. Exact id/text/multiset disjointness passed against every train, memory, cal,
+dev, seen and held-out manifest. Word-trigram near-duplicate screen (Jaccard >= 0.5) removed 309 candidates from the
+new MATH pool and 7 OlympiadBench items; the frozen `math_heldout` 500 has 42 flags vs MATH train, mostly MATH's
+own template variants with different answers; 4 resemble `math_rl_train`/`_xl` items (Jaccard 0.74–0.83) and are
+listed in the audit (kept, since that manifest is frozen). Still to do: Countdown/OlympiadBench domain wiring in the
+eval scripts (`compare_rl.py` DOMAIN map) and a hand-checked grader sample on model outputs.
+
 Before anything runs on these sets:
 - [ ] Confirm each source dataset is available on Hugging Face (exact repo + revision) and loads with an answer
       checker. AIME/HMMT/AMC need integer/expression answer checking; Countdown needs an expression verifier like

@@ -35,4 +35,13 @@ def load_problems(dcfg: dict[str, Any], cache_dir: str = "data/raw") -> list[Pro
     if kind == "gpqa_diamond":
         from egpc.data.benchmarks import load_gpqa_diamond
         return load_gpqa_diamond(cache_dir=cache_dir)
+    if kind == "compmath":
+        from egpc.data.benchmarks import load_compmath
+        return load_compmath(cache_dir=cache_dir)
+    if kind == "olympiadbench":
+        from egpc.data.benchmarks import load_olympiadbench
+        return load_olympiadbench(cache_dir=cache_dir)
+    if kind == "countdown":
+        from egpc.data.benchmarks import load_countdown
+        return load_countdown(cache_dir=cache_dir)
     raise ValueError(f"unknown dataset kind {kind!r}")

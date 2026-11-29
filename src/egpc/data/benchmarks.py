@@ -94,3 +94,107 @@ def load_gpqa_memory_pool(cache_dir: str = "data/raw", seed: int = 0) -> list[Pr
     """Memory pool candidates: (gpqa_main minus Diamond) + (gpqa_extended minus gpqa_main).
     The memory manifest further removes gpqa_dev."""
     return load_gpqa_main_dev(cache_dir, seed) + load_gpqa_extended_extra(cache_dir, seed)
+
+
+# ---- Expanded final held-out sources (2026-11-29; CS269 plan §2.2). Revisions are pinned so the split ids
+# always resolve to the same rows. Loaders return every eligible item; the manifests select the final ids.
+COMPMATH_SOURCES = {               # prefix: (repo, revision, split, question field)
+    "aime2025": ("MathArena/aime_2025", "c94da77eb22bbd6439e62a323bec18493a421302", "train", "problem"),
+    "aime2026": ("MathArena/aime_2026", "d61f486805306e6e6b5913504c07763a99e1b112", "train", "problem"),
+    "hmmt2025feb": ("MathArena/hmmt_feb_2025", "6fdc4277120810ff75aa22d2d5489b91f7a262a1", "train", "problem"),
+    "hmmt2026feb": ("MathArena/hmmt_feb_2026", "589a53fe152febc0f4f99f3e561007bf8da8e664", "train", "problem"),
+    "amc2023": ("math-ai/amc23", "80815d37005feb82cd7f8fbc6901d5d3eff43057", "test", "question"),
+}
+OLYMPIAD_SOURCE = ("Hothan/OlympiadBench", "91184b52131e7fc9455fef848035173aea8cc01a", "OE_TO_maths_en_COMP")
+COUNTDOWN_SOURCE = ("Jiayi-Pan/Countdown-Tasks-3to4", "408f70d177020686d34a56bba5952feb45aaaee4")
+
+
+def load_compmath(cache_dir: str = "data/raw") -> list[Problem]:
+    """AIME 2025/2026, HMMT Feb 2025/2026 (MathArena) and AMC 2023 (math-ai/amc23). Gold = official answer."""
+    from datasets import load_dataset
+
+    out = []
+    for prefix, (repo, rev, split, qf) in COMPMATH_SOURCES.items():
+        ds = load_dataset(repo, revision=rev, split=split, cache_dir=str(ROOT / cache_dir))
+        for i, row in enumerate(ds):
+            num = int(row["problem_idx"]) if "problem_idx" in row else i + 1
+            out.append(Problem(id=f"{prefix}_{num:02d}", question=str(row[qf]).strip(),
+                               gold=str(row["answer"]).strip(), gold_solution="",
+                               meta={"contest": prefix, "problem_type": str(row.get("problem_type", "")),
+                                     "source": f"{repo}@{rev[:10]}"}))
+    return out
+
+
+def _olympiad_answer(final_answer) -> str:
+    import ast as _ast
+
+    ans = final_answer
+    if isinstance(ans, str) and ans.startswith("["):
+        ans = _ast.literal_eval(ans)
+    if isinstance(ans, (list, tuple)):
+        ans = ans[0]
+    return str(ans).strip().strip("$").strip()
+
+
+def load_olympiadbench(cache_dir: str = "data/raw") -> list[Problem]:
+    """OlympiadBench OE_TO_maths_en_COMP (text-only, English, open-ended), restricted to single-answer items
+    without a unit (multi-answer and unit answers need a different checker). Proof problems are not in this
+    subset (they are the TP_* subsets)."""
+    from datasets import load_dataset
+
+    repo, rev, cfg = OLYMPIAD_SOURCE
+    ds = load_dataset(repo, cfg, revision=rev, split="train", cache_dir=str(ROOT / cache_dir))
+    out = []
+    for row in ds:
+        if str(row["is_multiple_answer"]) != "False" or str(row["unit"]) not in ("None", ""):
+            continue
+        ctx = str(row["context"])
+        q = str(row["question"]).strip()
+        if ctx not in ("None", ""):
+            q = f"{ctx.strip()}\n\n{q}"
+        out.append(Problem(id=f"olympiad_{row['id']}", question=q, gold=_olympiad_answer(row["final_answer"]),
+                           gold_solution="", meta={"answer_type": row["answer_type"], "subfield": row["subfield"],
+                                                   "source": f"{repo}/{cfg}@{rev[:10]}"}))
+    return out
+
+
+def countdown_question(numbers: list[int], target: int) -> str:
+    return (f"Use the numbers {' '.join(map(str, numbers))} and the operations +, -, *, / (with parentheses as "
+            f"needed) to make exactly {target}. Each number must be used exactly once. "
+            f"Give the final arithmetic expression (without '= {target}') as your answer.")
+
+
+def countdown_solvable(numbers: list[int], target: int) -> bool:
+    """Exhaustive search over + - * / with exact fractions (every number used exactly once)."""
+    from fractions import Fraction
+
+    def rec(vals: tuple) -> bool:
+        if len(vals) == 1:
+            return vals[0] == target
+        for i in range(len(vals)):
+            for j in range(len(vals)):
+                if i == j:
+                    continue
+                a, b = vals[i], vals[j]
+                rest = tuple(v for k, v in enumerate(vals) if k not in (i, j))
+                cands = [a + b, a - b, a * b] + ([a / b] if b != 0 else [])
+                if any(rec(rest + (c,)) for c in cands):
+                    return True
+        return False
+
+    return rec(tuple(Fraction(n) for n in numbers))
+
+
+def load_countdown(cache_dir: str = "data/raw") -> list[Problem]:
+    """Countdown (3-4 numbers in 1..99, target 10..100). Ids are row indices; solvability is checked when the
+    manifest is built (scripts/make_heldout_splits.py), not here (490k rows)."""
+    from datasets import load_dataset
+
+    from egpc.selection.math_grader import countdown_gold
+
+    repo, rev = COUNTDOWN_SOURCE
+    ds = load_dataset(repo, revision=rev, split="train", cache_dir=str(ROOT / cache_dir))
+    return [Problem(id=f"countdown_{i:06d}", question=countdown_question(r["nums"], r["target"]),
+                    gold=countdown_gold(r["nums"], r["target"]), gold_solution="",
+                    meta={"numbers": " ".join(map(str, r["nums"])), "target": r["target"], "n_numbers": len(r["nums"])})
+            for i, r in enumerate(ds)]
