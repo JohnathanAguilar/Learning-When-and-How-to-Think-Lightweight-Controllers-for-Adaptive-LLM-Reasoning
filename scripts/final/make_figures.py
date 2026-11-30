@@ -504,6 +504,38 @@ def fig_ablation(acc, tok, con):
     fig.text(0.5, -0.03, "Eval seed 0; each ablation is compared with full Jev on the same questions. Macro row: paired "
              "bootstrap 95% CI and sign-flip permutation p (exploratory, no Holm correction).\n"
              "† = exact McNemar p < 0.05 on that split.", ha="center", fontsize=7.5, color=INK2, linespacing=1.5)
+    save(fig, "fig12b_action_ablation_detail")
+
+
+def fig_ablation_simple(tok, con):
+    """Poster version: 5-split macro Δ accuracy vs full Jev for each ablation, with the token change as a label."""
+    arms = [("jev_no_branch", "Without BRANCH", S1), ("jev_no_backtrack", "Without BACKTRACK", S2)]
+    cidx = {(r["executor"], r["a"]): r for r in con if r["b"] == "jev"}
+    fig, ax = plt.subplots(figsize=(6.2, 4.4))
+    w = 0.34
+    for g, e in enumerate(("e8", "e14")):
+        for k, (a, lab, col) in enumerate(arms):
+            x = g + (k - 0.5) * (w + 0.04)
+            c = cidx[(e, a)]
+            d, p = 100 * float(c["diff"]), float(c["p_perm"])
+            dt = 100 * (float(tok[(e, a)]["tok_macro"]) / float(tok[(e, "jev")]["tok_macro"]) - 1)
+            ax.bar(x, d, width=w, color=col, label=lab if g == 0 else None, zorder=2)
+            star = " *" if p < 0.05 else ""
+            ax.text(x, d - 0.25 if d < 0 else d + 0.25, f"{d:+.1f}{star}", ha="center",
+                    va="top" if d < 0 else "bottom", fontsize=10, fontweight="bold", color=INK)
+            ax.text(x, -6.35, f"{dt:+.0f}% tokens", ha="center", fontsize=8, color=INK2)
+    ax.axhline(0, color=INK2, linewidth=1, zorder=3)
+    ax.set_xticks([0, 1], [EX["e8"], EX["e14"]])
+    ax.tick_params(axis="x", length=0, labelsize=10, labelcolor=INK)
+    ax.set_xlim(-0.6, 1.6)
+    ax.set_ylim(-6.8, 1.5)
+    ax.set_yticks(range(-5, 2))
+    ax.set_ylabel("Change in accuracy vs full Jev (points)")
+    hgrid(ax, "y")
+    ax.legend(ncol=2, loc="upper center", bbox_to_anchor=(0.5, 1.13), fontsize=9)
+    ax.set_title("Removing BRANCH hurts; removing BACKTRACK does not", loc="left", pad=34, fontsize=11)
+    fig.text(0.02, -0.02, "Five-split macro accuracy, eval seed 0. * = permutation p < 0.05.", fontsize=7.5,
+             color=INK2)
     save(fig, "fig12_action_ablation")
 
 
@@ -663,6 +695,7 @@ def main() -> int:
     fig_forest(con)
     fig_training_curves(acc)
     fig_ablation(acc, tok, con)
+    fig_ablation_simple(tok, con)
     diagram_jev()
     diagram_grpo()
     diagram_inference()
