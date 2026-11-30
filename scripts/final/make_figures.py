@@ -93,15 +93,24 @@ def hgrid(ax, axis="x"):
 
 
 # ------------------------------------------------------------------ figures
-def fig_grpo_grid(acc, con):
+def fig_grpo_grid(acc, con, split: str = "macro"):
     """3x3 per executor: rows = controller size; columns = CoT, Jev (no memory), GRPO. CoT and Jev use no
     controller, so each is one merged cell spanning the rows. GRPO cells also show the difference from Jev
     (* = Holm p < 0.05 among the 12 primary Phase 2 contrasts)."""
-    holm = {(c["executor"], c["a"], c["b"]): c["p_holm"] for c in con if c.get("set") == "primary"}
-    lo, hi = 50, 60                                   # colour range of the sequential scale
+    prim = {(c["executor"], c["a"], c["b"]): c for c in con if c.get("set") == "primary"}
+    key = split
+    if split == "macro":
+        lo, hi = 50, 60                               # colour range of the sequential scale
+    else:                                             # per split: range from the cells shown, padded
+        vs = [100 * acc[(e, a)][key] for e in ("e8", "e14") for a in ("cot", "jev", *[f"grpo_{c}" for c in CTRL])]
+        lo, hi = min(vs) - 2, max(vs) + 2
 
     def shade(v):
         return SEQ(min(max((v - lo) / (hi - lo), 0), 1))
+
+    def ink(v):                                       # dark text on light cells, white on dark (by luminance)
+        r, g_, b, _ = shade(v)
+        return INK if 0.2126 * r + 0.7152 * g_ + 0.0722 * b > 0.5 else "white"
 
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.6), gridspec_kw={"wspace": 0.12})
     for ax, e in zip(axes, ("e8", "e14")):
@@ -109,22 +118,26 @@ def fig_grpo_grid(acc, con):
         ax.set_ylim(0, 3)
         ax.invert_yaxis()
         for j, arm in enumerate(("cot", "jev")):      # merged cells
-            v = 100 * acc[(e, arm)]["macro"]
+            v = 100 * acc[(e, arm)][key]
             ax.add_patch(FancyBboxPatch((j + 0.04, 0.04), 0.92, 2.92, boxstyle="round,pad=0,rounding_size=0.06",
                                         facecolor=shade(v), edgecolor="white", linewidth=2))
             ax.text(j + 0.5, 1.5, f"{v:.1f}", ha="center", va="center", fontsize=13, fontweight="bold",
-                    color="white" if v > 54 else INK)
+                    color=ink(v))
             ax.text(j + 0.5, 1.85, "no controller" if arm == "cot" else "hosted controller", ha="center",
-                    va="center", fontsize=7, color="white" if v > 54 else INK2)
-        jev = 100 * acc[(e, "jev")]["macro"]
+                    va="center", fontsize=7, color=ink(v))
+        jev = 100 * acc[(e, "jev")][key]
         for i, c in enumerate(CTRL):
-            g = 100 * acc[(e, f"grpo_{c}")]["macro"]
+            g = 100 * acc[(e, f"grpo_{c}")][key]
             ax.add_patch(FancyBboxPatch((2.04, i + 0.04), 0.92, 0.92, boxstyle="round,pad=0,rounding_size=0.06",
                                         facecolor=shade(g), edgecolor="white", linewidth=2))
-            tc = "white" if g > 54 else INK
+            tc = ink(g)
             ax.text(2.5, i + 0.42, f"{g:.1f}", ha="center", va="center", fontsize=11, fontweight="bold", color=tc)
-            ph = holm.get((e, f"grpo_{c}", "jev"))
-            ax.text(2.5, i + 0.74, f"{g - jev:+.1f} vs Jev" + ("*" if ph is not None and ph < 0.05 else ""),
+            row = prim.get((e, f"grpo_{c}", "jev"))
+            if split == "macro":
+                mark = "*" if row and row["p_holm"] < 0.05 else ""
+            else:
+                mark = "†" if row and row[f"mcnemar_{split}"] < 0.05 else ""
+            ax.text(2.5, i + 0.74, f"{g - jev:+.1f} vs Jev" + mark,
                     ha="center", va="center", fontsize=7, color=tc)
         ax.set_xticks([0.5, 1.5, 2.5], ["CoT", "Jev (no memory)", "GRPO"])
         ax.set_yticks([0.5, 1.5, 2.5], [f"{v} controller" for v in CTRL.values()] if e == "e8" else [])
@@ -133,10 +146,76 @@ def fig_grpo_grid(acc, con):
             sp.set_visible(False)
         ax.xaxis.tick_top()
         ax.set_title(EX[e], pad=24)
-    fig.text(0.5, -0.04, "Five-split macro-mean accuracy (%) on the final held-out sets, eval seed 0. "
-             "* = Holm-adjusted p < 0.05 (12 primary Phase 2 contrasts).", ha="center", color=INK2, fontsize=8)
-    fig.suptitle("Multi-turn GRPO controllers vs CoT and Jev", y=1.06, fontweight="bold", color=INK)
-    save(fig, "fig01_grpo_grid_3x3")
+    if split == "macro":
+        note = ("Five-split macro-mean accuracy (%) on the final held-out sets, eval seed 0. "
+                "* = Holm-adjusted p < 0.05 (12 primary Phase 2 contrasts).")
+        title, name = "Multi-turn GRPO controllers vs CoT and Jev", "fig01_grpo_grid_3x3"
+    else:
+        n = {"math_heldout_1000": 1000, "game24_heldout": 100, "compmath_heldout": 163, "olympiad_heldout": 500,
+             "countdown_heldout": 400}[split]
+        note = (f"Accuracy (%) on {SHORT[split]} (n = {n}), eval seed 0; colour range {lo:.0f}–{hi:.0f}%. "
+                "† = exact McNemar p < 0.05 vs Jev (per split, unadjusted).")
+        title = f"Multi-turn GRPO controllers vs CoT and Jev: {SHORT[split]}"
+        name = f"fig01_grpo_grid_3x3_{split.replace('_heldout', '').replace('_1000', '')}"
+    fig.text(0.5, -0.04, note, ha="center", color=INK2, fontsize=8)
+    fig.suptitle(title, y=1.06, fontweight="bold", color=INK)
+    save(fig, name)
+
+
+def fig_grid_per_dataset(acc, con):
+    """One heatmap: rows = the five held-out splits + the macro mean; columns = CoT, Jev (no memory) and the three
+    GRPO controllers, grouped by executor. Colour is scaled within each row (accuracy levels differ by split);
+    GRPO cells add the difference from Jev of the same executor (* Holm p < 0.05 for the macro row,
+    † exact McNemar p < 0.05 per split, unadjusted)."""
+    prim = {(c["executor"], c["a"], c["b"]): c for c in con if c.get("set") == "primary"}
+    rows = [*SPLITS, "macro"]
+    cols = [(e, a) for e in ("e8", "e14") for a in ("cot", "jev", "grpo_c06", "grpo_c17", "grpo_c4")]
+    head = {"cot": "CoT", "jev": "Jev", "grpo_c06": "GRPO\n0.6B", "grpo_c17": "GRPO\n1.7B", "grpo_c4": "GRPO\n4B"}
+    gap = 0.35                                        # space between the executor groups
+    xs = [j + (gap if j >= 5 else 0) for j in range(len(cols))]
+    fig, ax = plt.subplots(figsize=(11.5, 6.4))
+    for i, r in enumerate(rows):
+        vals = [100 * acc[k][r] for k in cols]
+        lo, hi = min(vals), max(vals)
+        y = i + (0.25 if r == "macro" else 0)
+        for x, (e, a), v in zip(xs, cols, vals):
+            t = (v - lo) / (hi - lo) if hi > lo else 0.5
+            col = SEQ(0.12 + 0.78 * t)
+            ax.add_patch(FancyBboxPatch((x + 0.04, y + 0.04), 0.92, 0.92, boxstyle="round,pad=0,rounding_size=0.05",
+                                        facecolor=col, edgecolor="white", linewidth=1.5))
+            rr, gg, bb, _ = col
+            tc = INK if 0.2126 * rr + 0.7152 * gg + 0.0722 * bb > 0.5 else "white"
+            if a.startswith("grpo_"):
+                jev = 100 * acc[(e, "jev")][r]
+                row = prim.get((e, a, "jev"))
+                if r == "macro":
+                    mark = "*" if row and row["p_holm"] < 0.05 else ""
+                else:
+                    mark = "†" if row and row[f"mcnemar_{r}"] < 0.05 else ""
+                ax.text(x + 0.5, y + 0.4, f"{v:.1f}", ha="center", va="center", fontsize=10, fontweight="bold",
+                        color=tc)
+                ax.text(x + 0.5, y + 0.72, f"{v - jev:+.1f}{mark}", ha="center", va="center", fontsize=7, color=tc)
+            else:
+                ax.text(x + 0.5, y + 0.5, f"{v:.1f}", ha="center", va="center", fontsize=10, fontweight="bold",
+                        color=tc)
+    ax.set_xlim(0, xs[-1] + 1)
+    ax.set_ylim(len(rows) + 0.25, 0)
+    ax.set_yticks([i + 0.5 + (0.25 if r == "macro" else 0) for i, r in enumerate(rows)],
+                  [SHORT.get(r, "5-split macro") for r in rows], fontsize=9)
+    ax.set_xticks([x + 0.5 for x in xs], [head[a] for _, a in cols], fontsize=8.5)
+    ax.xaxis.tick_top()
+    ax.tick_params(length=0)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    for e, x0 in (("e8", xs[0]), ("e14", xs[5])):
+        ax.text(x0 + 2.5, -0.85, EX[e], ha="center", va="bottom", fontsize=10, fontweight="bold", color=INK)
+    ax.axhline(len(SPLITS) + 0.12, color=AXIS, linewidth=0.8, xmin=0.01, xmax=0.99)
+    fig.suptitle("CoT, Jev and multi-turn GRPO on every held-out split", fontweight="bold", color=INK, y=1.08)
+    fig.text(0.5, 0.0, "Accuracy (%), eval seed 0. Colour is scaled within each row (darker = higher in that row). "
+             "Small number under GRPO = difference from Jev with the same executor;\n† exact McNemar p < 0.05 "
+             "(per split, unadjusted), * Holm-adjusted p < 0.05 (macro row, 12 primary Phase 2 contrasts).",
+             ha="center", va="top", fontsize=8, color=INK2)
+    save(fig, "fig01b_grid_per_dataset")
 
 
 def fig_macro_all(acc):
@@ -476,6 +555,7 @@ def diagram_grpo():
 def main() -> int:
     acc, tok, con, act = load_rows()
     fig_grpo_grid(acc, con)
+    fig_grid_per_dataset(acc, con)
     fig_macro_all(acc)
     fig_split_heatmap(acc)
     fig_acc_vs_tokens(acc, tok)
