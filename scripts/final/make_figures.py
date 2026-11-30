@@ -179,7 +179,8 @@ def fig_split_heatmap(acc):
     save(fig, "fig03_accuracy_per_split_heatmap")
 
 
-def fig_acc_vs_tokens(acc, tok):
+def fig_acc_vs_tokens(acc, tok, prompted=True):
+    """prompted=False: no prompted-Qwen points or prompted -> GRPO arrows (fig04b)."""
     fam = {"Static baselines": (NEUTRAL, "s", ["cot", "continue_only", "fixed2"]),
            "Jev (no memory, ablations)": (S1, "o", ["jev", "jev_no_branch", "jev_no_backtrack"]),
            "Prompted Qwen": (S2, "^", ["b4_c06", "b4_c17", "b4_c4"]),
@@ -196,12 +197,14 @@ def fig_acc_vs_tokens(acc, tok):
     lo, hi = 51, 60
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.8), sharey=True)
     for ax, e in zip(axes, ("e8", "e14")):
-        for c in CTRL:   # prompted -> GRPO, same controller size
+        for c in (CTRL if prompted else []):   # prompted -> GRPO, same controller size
             p, g = (e, f"b4_{c}"), (e, f"grpo_{c}")
             py = max(100 * acc[p]["macro"], lo + 0.25)
             ax.annotate("", xy=(tok[g]["tok_macro"], 100 * acc[g]["macro"]), xytext=(tok[p]["tok_macro"], py),
                         arrowprops=dict(arrowstyle="-|>", color=S3, alpha=0.45, linewidth=1, shrinkA=5, shrinkB=6))
         for name, (col, mk, arms) in fam.items():
+            if not prompted and name == "Prompted Qwen":
+                continue
             pts = [(tok[(e, a)]["tok_macro"], 100 * acc[(e, a)]["macro"], a) for a in arms]
             on = [q for q in pts if q[1] >= lo]
             ax.scatter([q[0] for q in on], [q[1] for q in on], s=50, color=col, marker=mk, edgecolor="white",
@@ -223,9 +226,9 @@ def fig_acc_vs_tokens(acc, tok):
         hgrid(ax, "both")
     axes[0].set_ylabel("Five-split macro accuracy (%)")
     axes[1].legend(loc="upper left", fontsize=8)
-    fig.suptitle("Accuracy vs executor compute (arrows: prompted → GRPO, same controller)", fontweight="bold",
-                 color=INK, y=1.02)
-    save(fig, "fig04_accuracy_vs_tokens")
+    fig.suptitle("Accuracy vs executor compute" + (" (arrows: prompted → GRPO, same controller)" if prompted
+                 else ": GRPO, Jev and static baselines"), fontweight="bold", color=INK, y=1.02)
+    save(fig, "fig04_accuracy_vs_tokens" if prompted else "fig04b_accuracy_vs_tokens_no_prompted")
 
 
 def fig_tokens_per_split(tok):
@@ -437,6 +440,7 @@ def main() -> int:
     fig_macro_all(acc)
     fig_split_heatmap(acc)
     fig_acc_vs_tokens(acc, tok)
+    fig_acc_vs_tokens(acc, tok, prompted=False)
     fig_tokens_per_split(tok)
     fig_actions(act)
     fig_forest(con)
