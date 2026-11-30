@@ -583,11 +583,11 @@ FILL = {"exec": ("#eef5fd", S1), "ctrl": ("#e6f7f2", S3), "neutral": ("#f6f6f6",
 LANE = INK2
 
 
-def canvas(w, h):
-    fig = plt.figure(figsize=(w, h))
+def canvas(w, h, y0=0.0):
+    fig = plt.figure(figsize=(w, h - y0))
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, w)
-    ax.set_ylim(0, h)
+    ax.set_ylim(y0, h)
     ax.axis("off")
     return fig, ax
 
@@ -622,7 +622,7 @@ def heading(ax, w, h, title, sub):
 
 
 def inference_flow(ax, cx, ctrl_title, ctrl_sub, lane_x=0.55):
-    """Top-down stepwise inference loop. Returns nothing; draws between y = 0.55 and y = 9.5."""
+    """Top-down stepwise inference loop; draws between y = 1.0 and y = 9.4."""
     W = 5.6
     node(ax, cx, 9.05, W, 0.6, "Question")
     node(ax, cx, 7.95, W, 0.95, "Frozen executor", "Qwen3-8B / 14B-AWQ (vLLM)\nwrites one reasoning step: a paragraph, ≤ 512 tokens",
@@ -657,14 +657,12 @@ def inference_flow(ax, cx, ctrl_title, ctrl_sub, lane_x=0.55):
     node(ax, cx, 1.95, W, 0.85, "Answer selector", "one path → its answer  ·  two paths agree → that answer\n"
          "two paths disagree → the executor judges (greedy)")
     wire(ax, [(xs[3], ay - ah / 2), (xs[3], 1.95 + 0.425)])
-    node(ax, cx, 0.85, W, 0.55, "Final answer → graded (math-verify / expression checker)", kind="out", fs=9)
-    wire(ax, [(cx, 1.525), (cx, 1.125)])
-    ax.text(cx, 0.3, "Budget: 6,144 executor completion tokens per question, 4,096 per path, ≤ 8 decisions per path.",
+    ax.text(cx, 1.15, "Budget: 6,144 executor completion tokens per question, 4,096 per path, ≤ 8 decisions per path.",
             ha="center", fontsize=7.5, color=INK2)
 
 
 def diagram_inference():
-    fig, ax = canvas(8, 10.6)
+    fig, ax = canvas(8, 10.6, y0=0.8)
     heading(ax, 8, 10.6, "Stepwise inference with a controller",
             "The executor writes the reasoning; after every step a controller decides what happens next.")
     inference_flow(ax, 4.45, "Controller", "Jev (hosted, frozen, no training)  or  Qwen3 0.6B / 1.7B / 4B + LoRA (GRPO)\n"
@@ -673,7 +671,7 @@ def diagram_inference():
 
 
 def diagram_jev():
-    fig, ax = canvas(8, 10.6)
+    fig, ax = canvas(8, 10.6, y0=0.8)
     heading(ax, 8, 10.6, "Jev: stepwise reasoning with a hosted controller",
             "No training. Memory variants add retrieved training-only decision records to the controller's view.")
     inference_flow(ax, 4.45, "Jev controller", "hosted and frozen (jev-1.14.0), one API call per decision\n"
