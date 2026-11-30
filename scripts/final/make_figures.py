@@ -448,21 +448,10 @@ def fig_training_curves(acc):
 
 
 # ------------------------------------------------------------------ diagrams
-def box(ax, x, y, w, h, text, fc="#f4f8fe", ec=S1, fs=8, bold=False, tc=INK, sub=None):
-    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.006,rounding_size=0.015", facecolor=fc,
-                                edgecolor=ec, linewidth=1.2))
-    if sub:
-        ax.text(x + w / 2, y + h * 0.68, text, ha="center", va="center", fontsize=fs, color=tc,
-                fontweight="bold" if bold else "normal")
-        ax.text(x + w / 2, y + h * 0.25, sub, ha="center", va="center", fontsize=fs - 1.5, color=INK2)
-    else:
-        ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fs, color=tc,
-                fontweight="bold" if bold else "normal")
-
-
-def arrow(ax, p, q, col=INK2, rad=0.0):
-    ax.add_patch(FancyArrowPatch(p, q, arrowstyle="-|>", mutation_scale=10, color=col, linewidth=1.1,
-                                 connectionstyle=f"arc3,rad={rad}", shrinkA=2, shrinkB=2))
+# Drawn on an inch-based canvas (1 data unit = 1 inch), top-down, orthogonal connectors.
+# Colour carries one meaning only: blue = frozen executor, green = controller; everything else is neutral.
+FILL = {"exec": ("#eef5fd", S1), "ctrl": ("#e6f7f2", S3), "neutral": ("#f6f6f6", AXIS), "out": ("#ffffff", INK)}
+LANE = INK2
 
 
 def canvas(w, h):
@@ -474,81 +463,128 @@ def canvas(w, h):
     return fig, ax
 
 
-def stepwise_core(ax, y0, ctrl_title, ctrl_sub, ctrl_fc, ctrl_ec):
-    """The shared stepwise loop, drawn in inches with its bottom at y0 (height 4.5)."""
-    top = y0 + 2.9
-    box(ax, 0.2, top, 1.6, 1.2, "Question\n(held-out split)", fc="#f9f9f9", ec=AXIS)
-    box(ax, 2.3, top - 0.15, 2.3, 1.5, "Frozen executor", fc="#f4f8fe", ec=S1, bold=True,
-        sub="Qwen3-8B / 14B-AWQ (vLLM)\ngenerates one step: a paragraph,\n≤512 tokens, stops at a blank line")
-    box(ax, 5.1, top - 0.15, 2.4, 1.5, "Step boundary", fc="#f9f9f9", ec=AXIS, bold=True,
-        sub="controller view: question\n+ last 1,500 chars of the trace\n+ budget left + eligible actions")
-    box(ax, 8.0, top - 0.15, 2.8, 1.5, ctrl_title, fc=ctrl_fc, ec=ctrl_ec, bold=True, fs=9, sub=ctrl_sub)
-    yc = top + 0.6
-    arrow(ax, (1.8, yc), (2.3, yc))
-    arrow(ax, (4.6, yc), (5.1, yc))
-    arrow(ax, (7.5, yc), (8.0, yc))
-    acts = [("CONTINUE", "next step on this path", "#efefef", AXIS),
-            ("BRANCH", "fork a 2nd path here,\nresampled (max 2 paths)", "#e8f1fc", S1),
-            ("BACKTRACK", "drop the latest step and\nregenerate (≤1 per path)", "#fdeee6", S2),
-            ("ANSWER", "≤256-token wrap-up,\nthen the answer stem", "#e5f7f2", S3)]
-    ay = y0 + 1.05
-    xs = [0.6, 3.15, 5.7, 8.25]
-    ax.text(5.5, y0 + 2.42, "one action per decision", ha="center", fontsize=7.5, color=INK2, style="italic",
-            bbox=dict(facecolor="white", edgecolor="none", pad=1))
-    for x, (n, d, fc, ec) in zip(xs, acts):
-        box(ax, x, ay, 2.2, 0.95, n, fc=fc, ec=ec, bold=True, fs=8, sub=d)
-        arrow(ax, (9.4, top - 0.15), (x + 1.1, ay + 0.95), col=AXIS)
-    arrow(ax, (1.2, ay + 0.95), (3.0, top - 0.15), col=S1, rad=-0.3)
-    ax.text(0.25, y0 + 2.45, "CONTINUE / BRANCH /\nBACKTRACK: back to\nthe executor", fontsize=7, color=S1)
-    box(ax, 5.2, y0 - 0.1, 5.6, 0.75, "Answer selector", fc="#f9f9f9", ec=AXIS, bold=True, fs=8,
-        sub="one path → its answer · two agree → that answer · disagree → executor judges (greedy)")
-    arrow(ax, (9.35, ay), (8.6, y0 + 0.65))
-    ax.text(0.2, y0 + 0.25, "Budget: 6,144 completion tokens per question,\n4,096 per path, ≤8 decisions per path.\n"
-            "Graded by math-verify or the expression checker.", fontsize=7.5, color=INK2, va="center")
+def node(ax, cx, cy, w, h, title, sub=None, kind="neutral", fs=10):
+    """Rounded box with a bold title and an optional grey sub-text block, vertically centred as one unit."""
+    fc, ec = FILL[kind]
+    ax.add_patch(FancyBboxPatch((cx - w / 2, cy - h / 2), w, h, boxstyle="round,pad=0,rounding_size=0.08",
+                                facecolor=fc, edgecolor=ec, linewidth=1.4 if kind != "neutral" else 1.0))
+    sfs = fs - 2
+    th = fs * 1.25 / 72
+    sh = (sub.count("\n") + 1) * sfs * 1.4 / 72 if sub else 0
+    gap = 0.07 if sub else 0
+    top = cy + (th + gap + sh) / 2
+    ax.text(cx, top - th / 2, title, ha="center", va="center", fontsize=fs, fontweight="bold", color=INK)
+    if sub:
+        ax.text(cx, top - th - gap, sub, ha="center", va="top", fontsize=sfs, color=INK2, linespacing=1.4)
+
+
+def wire(ax, pts, col=LANE, head=True, lw=1.2):
+    """Orthogonal polyline through pts; arrowhead on the last segment."""
+    xs, ys = zip(*pts)
+    ax.plot(xs, ys, color=col, linewidth=lw, solid_capstyle="butt", solid_joinstyle="miter", zorder=1)
+    if head:
+        ax.annotate("", xy=pts[-1], xytext=pts[-2], arrowprops=dict(arrowstyle="-|>,head_length=0.5,head_width=0.25",
+                    color=col, lw=lw, shrinkA=0, shrinkB=0), zorder=2)
+
+
+def heading(ax, w, h, title, sub):
+    ax.text(0.35, h - 0.3, title, fontsize=13, fontweight="bold", color=INK, va="top")
+    ax.text(0.35, h - 0.68, sub, fontsize=8.5, color=INK2, va="top", linespacing=1.4)
+
+
+def inference_flow(ax, cx, ctrl_title, ctrl_sub, lane_x=0.55):
+    """Top-down stepwise inference loop. Returns nothing; draws between y = 0.55 and y = 9.5."""
+    W = 5.6
+    node(ax, cx, 9.05, W, 0.6, "Question")
+    node(ax, cx, 7.95, W, 0.95, "Frozen executor", "Qwen3-8B / 14B-AWQ (vLLM)\nwrites one reasoning step: a paragraph, ≤ 512 tokens",
+         kind="exec")
+    node(ax, cx, 6.7, W, 0.95, "Step boundary", "controller sees the question, the last 1,500 characters of the trace,\n"
+         "the token budget left and the eligible actions")
+    node(ax, cx, 5.45, W, 0.95, ctrl_title, ctrl_sub, kind="ctrl")
+    for y0, y1 in ((8.75, 8.425), (7.475, 7.175), (6.225, 5.925)):
+        wire(ax, [(cx, y0), (cx, y1)])
+
+    aw, gap = 1.3, 0.1
+    xs = [cx - 1.5 * (aw + gap) + i * (aw + gap) for i in range(4)]
+    acts = [("CONTINUE", "next step on\nthis path"), ("BRANCH", "fork a second path\n(max 2 paths)"),
+            ("BACKTRACK", "drop the last step\nand regenerate"), ("ANSWER", "≤ 256-token wrap-up,\nthen the answer")]
+    bus, ay, ah = 4.62, 3.8, 1.0
+    wire(ax, [(cx, 4.975), (cx, bus)], head=False)
+    wire(ax, [(xs[0], bus), (xs[-1], bus)], head=False)
+    ax.text(cx + 0.08, (4.975 + bus) / 2, "one action per decision", fontsize=7.5, color=INK2, style="italic",
+            va="center")
+    for x, (t, s) in zip(xs, acts):
+        wire(ax, [(x, bus), (x, ay + ah / 2)])
+        node(ax, x, ay, aw, ah, t, s, kind="out" if t == "ANSWER" else "neutral", fs=9)
+
+    # loop back: the three non-terminal actions return to the executor along the left lane
+    ret = 2.95
+    for x in xs[:3]:
+        wire(ax, [(x, ay - ah / 2), (x, ret)], head=False)
+    wire(ax, [(xs[2], ret), (lane_x, ret), (lane_x, 7.95), (cx - W / 2, 7.95)])
+    ax.text(lane_x - 0.12, 5.45, "next step  ·  same path, new path or regenerated step", rotation=90, ha="center",
+            va="center", fontsize=7.5, color=INK2, style="italic")
+
+    node(ax, cx, 1.95, W, 0.85, "Answer selector", "one path → its answer  ·  two paths agree → that answer\n"
+         "two paths disagree → the executor judges (greedy)")
+    wire(ax, [(xs[3], ay - ah / 2), (xs[3], 1.95 + 0.425)])
+    node(ax, cx, 0.85, W, 0.55, "Final answer → graded (math-verify / expression checker)", kind="out", fs=9)
+    wire(ax, [(cx, 1.525), (cx, 1.125)])
+    ax.text(cx, 0.3, "Budget: 6,144 executor completion tokens per question, 4,096 per path, ≤ 8 decisions per path.",
+            ha="center", fontsize=7.5, color=INK2)
+
+
+def diagram_inference():
+    fig, ax = canvas(8, 10.6)
+    heading(ax, 8, 10.6, "Stepwise inference with a controller",
+            "The executor writes the reasoning; after every step a controller decides what happens next.")
+    inference_flow(ax, 4.45, "Controller", "Jev (hosted, frozen, no training)  or  Qwen3 0.6B / 1.7B / 4B + LoRA (GRPO)\n"
+                   "picks one of the eligible actions")
+    save(fig, "fig11_method_inference_diagram")
 
 
 def diagram_jev():
-    fig, ax = canvas(11, 5.7)
-    ax.text(0.2, 5.5, "Jev: adaptive stepwise reasoning with a hosted controller", fontsize=12, fontweight="bold",
-            color=INK, va="top")
-    ax.text(0.2, 5.15, "No training. Memory variants add retrieved training-only decision records (matched by question "
-            "or by reasoning state) to the controller view; random memory is the control.", fontsize=8, color=INK2,
-            va="top")
-    stepwise_core(ax, 0.25, "Jev controller", "hosted, frozen, pinned jev-1.14.0;\none API call per decision\n"
-                  "(next_action over eligible actions)", "#e8f1fc", S1)
+    fig, ax = canvas(8, 10.6)
+    heading(ax, 8, 10.6, "Jev: stepwise reasoning with a hosted controller",
+            "No training. Memory variants add retrieved training-only decision records to the controller's view.")
+    inference_flow(ax, 4.45, "Jev controller", "hosted and frozen (jev-1.14.0), one API call per decision\n"
+                   "next_action over the eligible actions")
     save(fig, "fig09_method_jev_diagram")
 
 
 def diagram_grpo():
-    fig, ax = canvas(11, 9.6)
-    ax.text(0.2, 9.4, "Multi-turn GRPO controller: the same stepwise loop with a learned policy", fontsize=12,
-            fontweight="bold", color=INK, va="top")
-    ax.text(0.2, 9.05, "Evaluation (as Jev, but the controller is a small local model)", fontsize=10,
-            fontweight="bold", color=INK, va="top")
-    stepwise_core(ax, 4.2, "Qwen3 controller + LoRA", "0.6B / 1.7B / 4B, LoRA r 16; scores each\neligible action as a "
-                  "masked single-token\nchoice; greedy at evaluation", "#e5f7f2", S3)
-    ax.plot([0.2, 10.8], [3.85, 3.85], color=GRID, linewidth=1)
-    ax.text(0.2, 3.7, "Training (one run per executor × controller cell; executor frozen throughout)", fontsize=10,
-            fontweight="bold", color=INK, va="top")
-    y, h, w = 1.75, 1.45, 1.95
-    xs = [0.2, 2.35, 4.5, 6.65, 8.8]
-    steps = [("16 questions / iter", "MATH 800 + Game24 300,\nfixed order, one pass", "#f9f9f9", AXIS),
-             ("G = 8 rollouts each", "full stepwise episodes;\ncontroller samples, T = 1.0", "#f4f8fe", S1),
-             ("Gated reward", "correct: R = 1 − 0.2·C / 2,000\nwrong: R = 0\n(C = executor tokens)", "#fdeee6", S2),
-             ("Group-relative advantage", "A = (R − mean) / max(std, 0.1)\nover the 8 rollouts; shared by\n"
-              "every decision in the episode", "#fdf5e0", S4),
-             ("PPO-clip update", "ε 0.2, KL β 0.02 to the\nprompted init (π_ref),\nlr 1e-5, 2 epochs", "#e5f7f2", S3)]
-    for x, (t, d, fc, ec) in zip(xs, steps):
-        box(ax, x, y, w, h, t, fc=fc, ec=ec, bold=True, fs=8, sub=d)
-    for a, b in zip(xs[:-1], xs[1:]):
-        arrow(ax, (a + w, y + h / 2), (b, y + h / 2))
-    arrow(ax, (xs[4] + w / 2, y), (xs[1] + w / 2, y), col=S3, rad=-0.18)
-    ax.text(6.0, 1.05, "next iteration · 69 iterations ≈ one pass over 1,100 training questions", ha="center",
-            fontsize=7.5, color=S3)
-    box(ax, 0.2, 0.1, 5.6, 0.7, "Checkpoint selection (predeclared)", fc="#f9f9f9", ec=AXIS, bold=True, fs=8,
-        sub="every 5 iterations: greedy eval on calibration (150 q); best = max accuracy with ≤2,000 tokens")
-    box(ax, 6.3, 0.1, 4.5, 0.7, "adapter_best/ → final held-out evaluation", fc="#e5f7f2", ec=S3, bold=True, fs=8.5)
-    arrow(ax, (5.8, 0.45), (6.3, 0.45))
+    fig, ax = canvas(8, 10.6)
+    heading(ax, 8, 10.6, "Multi-turn GRPO training of the controller",
+            "One run per executor × controller cell. The executor stays frozen; only the controller's LoRA is updated.")
+    cx, W, lane = 3.95, 5.6, 7.45
+    steps = [
+        (9.0, "Sample 16 training questions", "MATH 800 + Game24 300, fixed order, one pass (69 iterations)", "neutral"),
+        (7.75, "Roll out G = 8 episodes per question",
+         "full stepwise inference loop (fig11) with the frozen executor;\nthe controller samples its actions at T = 1.0",
+         "exec"),
+        (6.5, "Gated reward", "correct: R = 1 − 0.2 · C / 2,000     wrong: R = 0\n(C = executor completion tokens)",
+         "neutral"),
+        (5.25, "Group-relative advantage", "A = (R − mean) / max(std, 0.1) over the 8 rollouts,\n"
+         "shared by every decision in the episode", "neutral"),
+        (4.0, "PPO-clip update of the controller (LoRA r 16)",
+         "ε = 0.2,  KL β = 0.02 to the prompted init,  lr 1e-5,  2 epochs", "ctrl"),
+    ]
+    h = 0.95
+    for y, t, s, k in steps:
+        node(ax, cx, y, W, h if y != 9.0 else 0.75, t, s, kind=k)
+    for (y0, *_), (y1, *_) in zip(steps[:-1], steps[1:]):
+        top_h = 0.75 if y0 == 9.0 else h
+        wire(ax, [(cx, y0 - top_h / 2), (cx, y1 + h / 2)])
+    wire(ax, [(cx + W / 2, 4.0), (lane, 4.0), (lane, 9.0), (cx + W / 2, 9.0)])
+    ax.text(lane + 0.14, 6.5, "next iteration", rotation=-90, ha="center", va="center", fontsize=7.5, color=INK2,
+            style="italic")
+
+    wire(ax, [(cx, 4.0 - h / 2), (cx, 2.7)], col=INK2)
+    ax.text(cx + 0.08, 3.1, "every 5 iterations", fontsize=7.5, color=INK2, style="italic", va="center")
+    node(ax, cx, 2.25, W, 0.9, "Checkpoint selection (predeclared)",
+         "greedy evaluation on calibration (150 questions);\nbest = highest accuracy with ≤ 2,000 tokens per question")
+    wire(ax, [(cx, 1.8), (cx, 1.375)])
+    node(ax, cx, 1.05, W, 0.65, "adapter_best → held-out evaluation (fig11, greedy)", kind="ctrl", fs=9.5)
     save(fig, "fig10_method_grpo_diagram")
 
 
@@ -568,6 +604,7 @@ def main() -> int:
     fig_training_curves(acc)
     diagram_jev()
     diagram_grpo()
+    diagram_inference()
     return 0
 
 

@@ -18,5 +18,6 @@ Each figure is saved as PNG (200 dpi) and PDF. Re-run the script after the repor
 | `fig06_action_distribution` | Share of CONTINUE / BRANCH / BACKTRACK / ANSWER decisions for Jev, prompted and GRPO controllers |
 | `fig07_primary_contrasts_forest` | All 19 predeclared primary contrasts (Phase 1: 7, Phase 2: 12) with paired bootstrap 95% CIs and Holm p |
 | `fig08_grpo_training_curves` | Calibration accuracy over GRPO iterations for the six runs; dot = predeclared best checkpoint |
-| `fig09_method_jev_diagram` | Method diagram: the stepwise loop with the hosted Jev controller |
-| `fig10_method_grpo_diagram` | Method diagram: the same loop with the Qwen3 + LoRA controller, and the GRPO training loop |
+| `fig09_method_jev_diagram` | Method diagram (top-down): the stepwise inference loop with the hosted Jev controller |
+| `fig10_method_grpo_diagram` | Method diagram (top-down): the GRPO training loop and predeclared checkpoint selection |
+| `fig11_method_inference_diagram` | Method diagram (top-down): inference only — the stepwise loop with either controller (Jev or Qwen3 + LoRA), no training |
