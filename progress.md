@@ -239,6 +239,26 @@ fixes/breaks, actions and caveats: `results/final/phase1/report.md` (`scripts/fi
 - Run notes: request concurrency raised 16 → 32 mid-run; from 17:32 UTC the 14B block ran on GPU 1
   (`vllm_executor_gpu1`, port 8001) alongside the 8B block.
 
+## 3e. Final evaluation Phase 2 (2026-11-29 → 11-30; done)
+
+Prompted Qwen (B4) and multi-turn GRPO (`adapter_best/`) controllers, 0.6B / 1.7B / 4B × 8B / 14B executors, five
+held-out splits, eval seed 0, 12 arms, 25,956 episodes, 0 errors. Report: `results/final/phase2/report.md`
+(`scripts/final/phase2_report.py`). Both blocks ran concurrently, each controller set on its executor's GPU (util 0.50).
+
+| Controller | 8B prompted → GRPO | 14B prompted → GRPO | Jev (8B / 14B) |
+|---|---:|---:|---:|
+| 0.6B | 37.7 → 53.3 | 35.6 → 55.5 | 56.8 / 58.1 |
+| 1.7B | 52.0 → 55.4 | 52.3 → 55.0 | |
+| 4B | 54.7 → 53.7 | 53.8 → 55.1 | |
+
+- Primary (Holm over 12): GRPO beats its prompted start for 0.6B at both executors (+15.7, +19.9) and 1.7B at 8B
+  (+3.4); 1.7B at 14B (+2.8, Holm p 0.10) and 4B (−1.0, +1.3) are not significant. GRPO trails Jev by 1.4–3.5 pts
+  in every cell (significant after Holm only for 8B/0.6B) while using ~300–800 fewer tokens per question.
+- Training mostly fixes a broken prompted policy (0.6B answers early or branches on nearly everything) and converges
+  to near-CONTINUE-only behaviour for 0.6B / 1.7B (87–96% CONTINUE, ≈ CONTINUE-only accuracy); the 4B keeps a mixed
+  policy. The largest GRPO deficit vs Jev and fixed two paths is Game24/Countdown, i.e. under-branching.
+- Controller size and executor size barely matter after GRPO (all six cells 53.3–55.5).
+
 ## 4. Experiments still to do
 
 Listed in priority order. Plan §7–8: matched bandit, prompted, single-intervention and multi-turn comparisons

@@ -64,23 +64,27 @@ def load() -> dict:
         if not m or m.group(1) not in ARMS or not (f.parent / "summary.json").exists():
             continue
         arm, split = ARMS[m.group(1)][0], m.group(2)
-        recs = {}
-        for line in f.open():
-            r = json.loads(line)
-            dec = [c["choice"] for c in r.get("controller_decisions") or []]
-            recs[r["id"]] = {
-                "correct": bool(r["correct"]), "tokens": r.get("completion_tokens") or 0,
-                "truncated": bool(r.get("truncated")), "error": r.get("error"), "pred": r.get("pred"),
-                "gold": r.get("gold"), "n_paths": r.get("n_paths", 1), "choices": dec,
-                "backtracks": len(r.get("backtracks") or []), "forks": (r.get("budget") or {}).get("forks_used", 0),
-                "jev_usd": (r.get("jev_cost_usd") or 0) + (r.get("backtrack_jev_cost_usd") or 0)
-                           + (r.get("jev_verify_cost_usd") or 0),
-                "no_answer": r.get("pred") in (None, ""), "finish": r.get("finish_reason"),
-                "hits": [h["id"] for c in (r.get("state") or {}).get("controller_log") or []
-                         for h in ((c.get("memory") or {}).get("hits") or [])[:1]],
-            }
-        data.setdefault((ex, arm), {})[split] = recs
+        data.setdefault((ex, arm), {})[split] = load_predictions(f)
     return data
+
+
+def record(r: dict) -> dict:
+    """The fields the reports use from one predictions.jsonl record."""
+    return {
+        "correct": bool(r["correct"]), "tokens": r.get("completion_tokens") or 0,
+        "truncated": bool(r.get("truncated")), "error": r.get("error"), "pred": r.get("pred"),
+        "gold": r.get("gold"), "n_paths": r.get("n_paths", 1),
+        "choices": [c["choice"] for c in r.get("controller_decisions") or []],
+        "backtracks": len(r.get("backtracks") or []), "forks": (r.get("budget") or {}).get("forks_used", 0),
+        "jev_usd": (r.get("jev_cost_usd") or 0) + (r.get("backtrack_jev_cost_usd") or 0)
+                   + (r.get("jev_verify_cost_usd") or 0),
+        "no_answer": r.get("pred") in (None, ""), "finish": r.get("finish_reason"),
+        "controller_tokens": r.get("controller_input_tokens") or 0,
+    }
+
+
+def load_predictions(f: Path) -> dict:
+    return {(r := json.loads(line))["id"]: record(r) for line in f.open()}
 
 
 def aligned(data, keys, split, drop=frozenset()):
