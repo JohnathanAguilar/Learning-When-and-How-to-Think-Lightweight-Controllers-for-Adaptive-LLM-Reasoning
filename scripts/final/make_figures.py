@@ -447,6 +447,66 @@ def fig_training_curves(acc):
     save(fig, "fig08_grpo_training_curves")
 
 
+def fig_ablation(acc, tok, con):
+    """Jev action ablations: Δ accuracy (pp) and Δ executor tokens (%) vs full Jev, per split and macro."""
+    arms = [("jev_no_branch", "Jev without BRANCH", S1), ("jev_no_backtrack", "Jev without BACKTRACK", S2)]
+    rows = SPLITS + ["macro"]
+    names = [SHORT[s] for s in SPLITS] + ["5-split macro"]
+    cidx = {(r["executor"], r["a"]): r for r in con if r["b"] == "jev"}
+    y = np.arange(len(rows))[::-1].astype(float)
+    y[-1] -= 0.45                                            # macro row set apart below the splits
+    hgt, off = 0.34, 0.19
+    fig, axes = plt.subplots(2, 2, figsize=(10.5, 7.2), sharey=True, gridspec_kw={"hspace": 0.38, "wspace": 0.08})
+    for r_i, e in enumerate(("e8", "e14")):
+        ax_a, ax_t = axes[r_i]
+        for k, (a, lab, col) in enumerate(arms):
+            yy = y + (off if k == 0 else -off)
+            c = cidx[(e, a)]
+            da = [100 * float(c[f"diff_{s}"]) for s in SPLITS] + [100 * float(c["diff"])]
+            ax_a.barh(yy, da, height=hgt, color=col, edgecolor="white", linewidth=1, label=lab, zorder=2)
+            lo, hi = 100 * float(c["ci_lo"]), 100 * float(c["ci_hi"])
+            ax_a.plot([lo, hi], [yy[-1]] * 2, color=INK, linewidth=1.2, zorder=3)
+            for cap in (lo, hi):
+                ax_a.plot([cap] * 2, [yy[-1] - 0.09, yy[-1] + 0.09], color=INK, linewidth=1.2, zorder=3)
+            for i, s in enumerate(SPLITS):
+                if float(c[f"mcnemar_{s}"]) < 0.05:
+                    xv = da[i]
+                    ax_a.text(xv + (-0.4 if xv < 0 else 0.4), yy[i], "†", ha="right" if xv < 0 else "left",
+                              va="center", fontsize=9, color=INK)
+            p = float(c["p_perm"])
+            ax_a.text(13, yy[-1], f"{da[-1]:+.1f}  (p {'< 0.001' if p < 0.001 else f'= {p:.3f}' if p < 0.01 else f'= {p:.2f}'})", va="center",
+                      fontsize=7.5, color=INK, ha="right")
+            base = tok[(e, "jev")]
+            dt = [100 * (float(tok[(e, a)][f"tok_{s}"]) / float(base[f"tok_{s}"]) - 1) for s in SPLITS]
+            dt.append(100 * (float(tok[(e, a)]["tok_macro"]) / float(base["tok_macro"]) - 1))
+            ax_t.barh(yy, dt, height=hgt, color=col, edgecolor="white", linewidth=1, zorder=2)
+            ax_t.text(5 if dt[-1] < 0 else dt[-1] + 1.5, yy[-1], f"{dt[-1]:+.0f}%", va="center", fontsize=7.5,
+                      color=INK)
+        for ax in (ax_a, ax_t):
+            ax.axvline(0, color=INK2, linewidth=0.9, zorder=4)
+            ax.axhline((y[-2] + y[-1]) / 2, color=GRID, linewidth=0.8)
+            hgrid(ax, "x")
+            ax.tick_params(axis="y", length=0)
+        ax_a.set_xlim(-17, 13)
+        ax_t.set_xlim(-45, 22)
+        ax_a.set_title(f"{EX[e]}: accuracy change vs full Jev", loc="left")
+        ax_t.set_title(f"{EX[e]}: executor tokens per question vs full Jev", loc="left")
+        ax_a.set_xlabel("Δ accuracy (percentage points)")
+        ax_t.set_xlabel("Δ completion tokens (%)")
+    axes[0, 0].set_yticks(y, names)
+    axes[1, 0].set_yticks(y, names)
+    for lab in axes[0, 0].get_yticklabels() + axes[1, 0].get_yticklabels():
+        if lab.get_text() == "5-split macro":
+            lab.set_fontweight("bold")
+            lab.set_color(INK)
+    axes[0, 0].legend(ncol=2, loc="upper left", bbox_to_anchor=(0, 1.3))
+    fig.suptitle("Action ablations: removing BRANCH or BACKTRACK from Jev", fontweight="bold", color=INK, y=1.02)
+    fig.text(0.5, -0.03, "Eval seed 0; each ablation is compared with full Jev on the same questions. Macro row: paired "
+             "bootstrap 95% CI and sign-flip permutation p (exploratory, no Holm correction).\n"
+             "† = exact McNemar p < 0.05 on that split.", ha="center", fontsize=7.5, color=INK2, linespacing=1.5)
+    save(fig, "fig12_action_ablation")
+
+
 # ------------------------------------------------------------------ diagrams
 # Drawn on an inch-based canvas (1 data unit = 1 inch), top-down, orthogonal connectors.
 # Colour carries one meaning only: blue = frozen executor, green = controller; everything else is neutral.
@@ -602,6 +662,7 @@ def main() -> int:
     fig_actions(act)
     fig_forest(con)
     fig_training_curves(acc)
+    fig_ablation(acc, tok, con)
     diagram_jev()
     diagram_grpo()
     diagram_inference()
