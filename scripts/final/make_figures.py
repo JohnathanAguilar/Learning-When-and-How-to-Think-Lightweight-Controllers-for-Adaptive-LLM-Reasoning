@@ -233,6 +233,33 @@ def fig_acc_vs_tokens(acc, tok, prompted=True):
     save(fig, "fig04_accuracy_vs_tokens" if prompted else "fig04b_accuracy_vs_tokens_no_prompted")
 
 
+def fig_acc_vs_tokens_by_split(acc, tok, e: str):
+    """Accuracy vs tokens per held-out split for one executor (GRPO, Jev + ablations, static baselines)."""
+    arms = [("cot", NEUTRAL, "s"), ("continue_only", NEUTRAL, "P"), ("fixed2", NEUTRAL, "X"),
+            ("jev", S1, "o"), ("jev_no_branch", S1, "v"), ("jev_no_backtrack", S1, "^"),
+            ("grpo_c06", S3, "D"), ("grpo_c17", S3, "*"), ("grpo_c4", S3, "h")]
+    fig, axes = plt.subplots(2, 3, figsize=(12, 7.4))
+    for ax, s in zip(axes.flat, SPLITS):
+        for a, col, mk in arms:
+            ax.scatter(tok[(e, a)][f"tok_{s}"], 100 * acc[(e, a)][s], s={"*": 150, "P": 80, "X": 80, "h": 80}.get(mk, 60),
+                       color=col, marker=mk, edgecolor="white", linewidth=1.0, alpha=0.92, zorder=3, label=LABEL[a])
+        ax.set_title(SHORT[s], loc="left")
+        ax.set_xlabel("Completion tokens / question")
+        ax.set_ylabel("Accuracy (%)")
+        ax.margins(0.12)
+        hgrid(ax, "both")
+    leg = axes.flat[5]
+    leg.axis("off")
+    h, lab = axes.flat[0].get_legend_handles_labels()
+    leg.legend(h, lab, loc="center", fontsize=9, title="Gray: static · blue: Jev · green: GRPO",
+               title_fontsize=8, labelspacing=0.9)
+    fig.suptitle(f"Accuracy vs executor compute per held-out split, {EX[e]}", fontweight="bold", color=INK, y=1.01)
+    fig.text(0.5, 0.965, "Each panel has its own axis ranges (zoomed to the data); exact values in fig03 / the reports.",
+             ha="center", fontsize=8, color=INK2)
+    fig.tight_layout()
+    save(fig, f"fig04{'c' if e == 'e8' else 'd'}_accuracy_vs_tokens_by_split_{e[1:]}b")
+
+
 def fig_tokens_per_split(tok):
     arms = [("cot", S1), ("continue_only", S2), ("fixed2", S3), ("jev", S4), ("grpo_c17", S5), ("grpo_c4", S6)]
     fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
@@ -443,6 +470,8 @@ def main() -> int:
     fig_split_heatmap(acc)
     fig_acc_vs_tokens(acc, tok)
     fig_acc_vs_tokens(acc, tok, prompted=False)
+    fig_acc_vs_tokens_by_split(acc, tok, "e8")
+    fig_acc_vs_tokens_by_split(acc, tok, "e14")
     fig_tokens_per_split(tok)
     fig_actions(act)
     fig_forest(con)

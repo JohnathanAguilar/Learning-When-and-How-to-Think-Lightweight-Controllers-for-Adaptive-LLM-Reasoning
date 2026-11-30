@@ -11,6 +11,8 @@ Each figure is saved as PNG (200 dpi) and PDF. Re-run the script after the repor
 | `fig03_accuracy_per_split_heatmap` | Accuracy per held-out split and macro, all non-memory arms, both executors |
 | `fig04_accuracy_vs_tokens` | Accuracy vs completion tokens per question; arrows from each prompted controller to its GRPO version |
 | `fig04b_accuracy_vs_tokens_no_prompted` | Same as fig04 without the prompted-Qwen points: GRPO, Jev (and ablations) and static baselines only |
+| `fig04c_accuracy_vs_tokens_by_split_8b` | Accuracy vs tokens per held-out split (one panel each), 8B executor: GRPO, Jev + ablations, static baselines |
+| `fig04d_accuracy_vs_tokens_by_split_14b` | Same for the 14B executor |
 | `fig05_tokens_per_split` | Tokens per question by split for CoT, CONTINUE-only, fixed two paths, Jev, GRPO 1.7B / 4B |
 | `fig06_action_distribution` | Share of CONTINUE / BRANCH / BACKTRACK / ANSWER decisions for Jev, prompted and GRPO controllers |
 | `fig07_primary_contrasts_forest` | All 19 predeclared primary contrasts (Phase 1: 7, Phase 2: 12) with paired bootstrap 95% CIs and Holm p |
