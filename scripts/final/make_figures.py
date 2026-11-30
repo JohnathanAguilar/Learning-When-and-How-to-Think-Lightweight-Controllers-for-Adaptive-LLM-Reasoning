@@ -94,38 +94,48 @@ def hgrid(ax, axis="x"):
 
 # ------------------------------------------------------------------ figures
 def fig_grpo_grid(acc, con):
-    """3x3 per executor: rows = controller size, columns = Prompted, GRPO, GRPO - Prompted."""
+    """3x3 per executor: rows = controller size; columns = CoT, Jev (no memory), GRPO. CoT and Jev use no
+    controller, so each is one merged cell spanning the rows. GRPO cells also show the difference from Jev
+    (* = Holm p < 0.05 among the 12 primary Phase 2 contrasts)."""
     holm = {(c["executor"], c["a"], c["b"]): c["p_holm"] for c in con if c.get("set") == "primary"}
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.4), gridspec_kw={"wspace": 0.12})
+    lo, hi = 50, 60                                   # colour range of the sequential scale
+
+    def shade(v):
+        return SEQ(min(max((v - lo) / (hi - lo), 0), 1))
+
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.6), gridspec_kw={"wspace": 0.12})
     for ax, e in zip(axes, ("e8", "e14")):
-        ax.set_xlim(0, 3.2)
+        ax.set_xlim(0, 3)
         ax.set_ylim(0, 3)
         ax.invert_yaxis()
+        for j, arm in enumerate(("cot", "jev")):      # merged cells
+            v = 100 * acc[(e, arm)]["macro"]
+            ax.add_patch(FancyBboxPatch((j + 0.04, 0.04), 0.92, 2.92, boxstyle="round,pad=0,rounding_size=0.06",
+                                        facecolor=shade(v), edgecolor="white", linewidth=2))
+            ax.text(j + 0.5, 1.5, f"{v:.1f}", ha="center", va="center", fontsize=13, fontweight="bold",
+                    color="white" if v > 54 else INK)
+            ax.text(j + 0.5, 1.85, "no controller" if arm == "cot" else "hosted controller", ha="center",
+                    va="center", fontsize=7, color="white" if v > 54 else INK2)
+        jev = 100 * acc[(e, "jev")]["macro"]
         for i, c in enumerate(CTRL):
-            p, g = 100 * acc[(e, f"b4_{c}")]["macro"], 100 * acc[(e, f"grpo_{c}")]["macro"]
-            vals = [(p, SEQ((p - 30) / 32)), (g, SEQ((g - 30) / 32)),
-                    (g - p, DIV(TwoSlopeNorm(0, -20, 20)(g - p)))]
-            for j, (v, col) in enumerate(vals):
-                xj = j + (0.2 if j == 2 else 0)
-                ax.add_patch(FancyBboxPatch((xj + 0.04, i + 0.04), 0.92, 0.92, boxstyle="round,pad=0,rounding_size=0.06",
-                                            facecolor=col, edgecolor="white", linewidth=2))
-                light_bg = (j < 2 and v < 48) or (j == 2 and abs(v) < 9)
-                txt = f"{v:+.1f}" if j == 2 else f"{v:.1f}"
-                if j == 2:
-                    ph = holm.get((e, f"grpo_{c}", f"b4_{c}"))
-                    txt += "*" if ph is not None and ph < 0.05 else ""
-                ax.text(xj + 0.5, i + 0.5, txt, ha="center", va="center", fontsize=11, fontweight="bold",
-                        color=INK if light_bg else "white")
-        ax.set_xticks([0.5, 1.5, 2.7], ["Prompted", "GRPO", "GRPO − Prompted"])
+            g = 100 * acc[(e, f"grpo_{c}")]["macro"]
+            ax.add_patch(FancyBboxPatch((2.04, i + 0.04), 0.92, 0.92, boxstyle="round,pad=0,rounding_size=0.06",
+                                        facecolor=shade(g), edgecolor="white", linewidth=2))
+            tc = "white" if g > 54 else INK
+            ax.text(2.5, i + 0.42, f"{g:.1f}", ha="center", va="center", fontsize=11, fontweight="bold", color=tc)
+            ph = holm.get((e, f"grpo_{c}", "jev"))
+            ax.text(2.5, i + 0.74, f"{g - jev:+.1f} vs Jev" + ("*" if ph is not None and ph < 0.05 else ""),
+                    ha="center", va="center", fontsize=7, color=tc)
+        ax.set_xticks([0.5, 1.5, 2.5], ["CoT", "Jev (no memory)", "GRPO"])
         ax.set_yticks([0.5, 1.5, 2.5], [f"{v} controller" for v in CTRL.values()] if e == "e8" else [])
         ax.tick_params(length=0)
-        for s in ax.spines.values():
-            s.set_visible(False)
+        for sp in ax.spines.values():
+            sp.set_visible(False)
         ax.xaxis.tick_top()
         ax.set_title(EX[e], pad=24)
     fig.text(0.5, -0.04, "Five-split macro-mean accuracy (%) on the final held-out sets, eval seed 0. "
              "* = Holm-adjusted p < 0.05 (12 primary Phase 2 contrasts).", ha="center", color=INK2, fontsize=8)
-    fig.suptitle("Multi-turn GRPO vs its prompted initialisation", y=1.06, fontweight="bold", color=INK)
+    fig.suptitle("Multi-turn GRPO controllers vs CoT and Jev", y=1.06, fontweight="bold", color=INK)
     save(fig, "fig01_grpo_grid_3x3")
 
 

@@ -6,7 +6,7 @@ Each figure is saved as PNG (200 dpi) and PDF. Re-run the script after the repor
 
 | File | Content |
 |---|---|
-| `fig01_grpo_grid_3x3` | Per executor, a 3 × 3 grid: controller size × (Prompted, GRPO, GRPO − Prompted), five-split macro accuracy; * = Holm p < 0.05 |
+| `fig01_grpo_grid_3x3` | Per executor, a 3 × 3 grid: rows = controller size, columns = CoT, Jev (no memory), GRPO (CoT and Jev are merged cells, no controller size); GRPO cells show Δ vs Jev, * = Holm p < 0.05 |
 | `fig02_macro_accuracy_all_arms` | Five-split macro accuracy of every arm, 8B vs 14B executor |
 | `fig03_accuracy_per_split_heatmap` | Accuracy per held-out split and macro, all non-memory arms, both executors |
 | `fig04_accuracy_vs_tokens` | Accuracy vs completion tokens per question; arrows from each prompted controller to its GRPO version |
