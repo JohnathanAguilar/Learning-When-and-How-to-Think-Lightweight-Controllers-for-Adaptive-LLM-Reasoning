@@ -507,58 +507,65 @@ def fig_ablation(acc, tok, con):
     save(fig, "fig12b_action_ablation_detail")
 
 
-def fig_ablation_dots(tok, con, groups, title, name, note):
-    """Poster ablation chart, portrait: one column per variant, dot = five-split macro Δ accuracy vs full Jev with a
-    vertical paired-bootstrap 95% CI; filled dot = permutation p < 0.05. Token change sits under each label."""
-    cidx = {(r["executor"], r["a"]): r for r in con if r["b"] == "jev" and r["set"] != "primary_no_flagged"}
-    cols, gx, x = [], [], 0.0
+def fig_dot_rows(tok, con, groups, panels, title, name, note):
+    """Horizontal dot plot, one row per variant: dot = five-split macro Δ accuracy (a − b) with a paired-bootstrap 95%
+    CI; filled orange = significant (Holm p for predeclared contrasts, else permutation p, < 0.05). Each panel lists
+    Δ, p and the executor-token change (a vs b) in columns on its right.
+    groups: [(header, [(executor, row_key, row_label), ...]), ...]; panels: [(subtitle, f(row_key) -> (a, b)), ...]."""
+    cidx = {(r["executor"], r["a"], r["b"]): r for r in con if r["set"] != "primary_no_flagged"}
+    rows, heads, y = [], [], 0.0
     for head, items in groups:
-        xs = []
-        for e, a, lab in items:
-            cols.append((x, e, a, lab))
-            xs.append(x)
-            x += 1.0
-        gx.append((float(np.mean(xs)), xs, head))
-        x += 0.6
-    n = len(cols)
-    fig, ax = plt.subplots(figsize=(1.25 * n + 1.6, 5.6))
-    labels = []
-    for xx, e, a, lab in cols:
-        c = cidx[(e, a)]
-        d, lo, hi, p = (100 * float(c["diff"]), 100 * float(c["ci_lo"]), 100 * float(c["ci_hi"]), float(c["p_perm"]))
-        sig = p < 0.05
-        col = S2 if sig else INK2
-        ax.plot([xx, xx], [lo, hi], color=col, linewidth=2.2, solid_capstyle="round", zorder=2)
-        ax.scatter([xx], [d], s=90, color=col if sig else "white", edgecolor=col, linewidth=2, zorder=3)
-        ptxt = "p < 0.001" if p < 0.001 else f"p = {p:.3f}" if p < 0.01 else f"p = {p:.2f}"
-        box = dict(facecolor="white", edgecolor="none", pad=0.6)
-        ax.text(xx + 0.14, d, f"{d:+.1f}", ha="left", va="bottom", fontsize=11, fontweight="bold", color=INK,
-                bbox=box, zorder=4)
-        ax.text(xx + 0.14, d - 0.08, ptxt, ha="left", va="top", fontsize=7.5, color=INK2, bbox=box, zorder=4)
-        dt = 100 * (float(tok[(e, a)]["tok_macro"]) / float(tok[(e, "jev")]["tok_macro"]) - 1)
-        labels.append(f"{lab}\n\n{dt:+.0f}% tokens")
-    ax.axhline(0, color=INK2, linewidth=1, zorder=1)
-    ax.text(-0.55, 0.12, "full Jev", ha="left", va="bottom", fontsize=8, color=INK2, style="italic")
-    ax.set_xticks([c[0] for c in cols], labels, fontsize=9, color=INK)
-    for t in ax.get_xticklabels():
-        t.set_linespacing(1.1)
-    ax.tick_params(axis="x", length=0, pad=8)
-    ax.spines["bottom"].set_visible(False)
-    lo_all = min(100 * float(cidx[(e, a)]["ci_lo"]) for _, e, a, _ in cols)
-    hi_all = max(100 * float(cidx[(e, a)]["ci_hi"]) for _, e, a, _ in cols)
-    ax.set_ylim(min(-3.0, lo_all - 0.8), max(2.5, hi_all + 0.8))
-    ax.set_xlim(-0.6, cols[-1][0] + 0.75)
-    hgrid(ax, "y")
-    ax.set_ylabel("Change in accuracy vs full Jev (points)")
-    if len(groups) > 1:
-        for mx, xs, head in gx:
-            ax.annotate(head, xy=(mx, 0), xycoords=("data", "axes fraction"), xytext=(0, -62),
-                        textcoords="offset points", ha="center", va="top", fontsize=10, fontweight="bold", color=INK)
-    else:
-        ax.set_title(groups[0][0], loc="left", fontsize=9.5, color=INK2, fontweight="normal")
-    fig.suptitle(title, x=0.03, ha="left", fontsize=11.5, fontweight="bold", color=INK)
-    fig.text(0.03, -0.06 if len(groups) > 1 else -0.03, note, fontsize=7.5, color=INK2, va="top", linespacing=1.5)
-    fig.tight_layout()
+        heads.append((y, head))
+        y -= 0.8
+        for e, key, lab in items:
+            rows.append((y, e, key, lab))
+            y -= 1.0
+        y -= 0.3
+    ybot = rows[-1][0] - 0.4
+    fig, axes = plt.subplots(1, len(panels), figsize=(4.9 * len(panels) + 1.3, 0.5 * (len(rows) + len(groups)) + 1.9),
+                             sharey=True, squeeze=False)
+    axes = axes[0]
+    fig.subplots_adjust(left=1.45 / (4.9 * len(panels) + 1.3), right=0.985 - 1.45 / (4.9 * len(panels) + 1.3),
+                        wspace=0.62, top=1 - 0.62 / (0.5 * (len(rows) + len(groups)) + 1.9),
+                        bottom=1.05 / (0.5 * (len(rows) + len(groups)) + 1.9))
+    for ax, (sub, pair) in zip(axes, panels):
+        tr = ax.get_yaxis_transform()
+        lo_all, hi_all = 0.0, 0.0
+        for yy, e, key, lab in rows:
+            a, b = pair(key)
+            c = cidx[(e, a, b)]
+            d, lo, hi = 100 * float(c["diff"]), 100 * float(c["ci_lo"]), 100 * float(c["ci_hi"])
+            holm = c.get("p_holm", "") != ""
+            p = float(c["p_holm"] if holm else c["p_perm"])
+            lo_all, hi_all = min(lo_all, lo), max(hi_all, hi)
+            sig = p < 0.05
+            col = S2 if sig else INK2
+            ax.plot([lo, hi], [yy, yy], color=col, linewidth=2.2, solid_capstyle="round", zorder=2)
+            ax.scatter([d], [yy], s=80, color=col if sig else "white", edgecolor=col, linewidth=2, zorder=3)
+            ptxt = "< 0.001" if p < 0.001 else f"{p:.3f}" if p < 0.01 else f"{p:.2f}"
+            dt = 100 * (float(tok[(e, a)]["tok_macro"]) / float(tok[(e, b)]["tok_macro"]) - 1)
+            ax.text(1.17, yy, f"{d:+.1f}", transform=tr, ha="right", va="center", fontsize=10, fontweight="bold",
+                    color=INK)
+            ax.text(1.36, yy, ptxt, transform=tr, ha="right", va="center", fontsize=8.5, color=INK2)
+            ax.text(1.58, yy, f"{dt:+.0f}%", transform=tr, ha="right", va="center", fontsize=8.5, color=INK2)
+        top = heads[0][0]
+        for xx, h in ((1.17, "Δ acc."), (1.36, "p"), (1.58, "tokens")):
+            ax.text(xx, top, h, transform=tr, ha="right", va="center", fontsize=8, color=INK2, fontweight="bold")
+        ax.axvline(0, color=INK2, linewidth=1, zorder=1)
+        span = hi_all - lo_all
+        ax.set_xlim(min(-1.0, lo_all - 0.08 * span), max(1.0, hi_all + 0.08 * span))
+        ax.set_ylim(ybot - 0.2, heads[0][0] + 0.6)
+        hgrid(ax, "x")
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="y", length=0)
+        ax.set_xlabel("Change in accuracy (points)")
+        ax.set_title(sub, loc="left", fontsize=10)
+    for yy, head in heads:
+        axes[0].text(-0.02, yy, head, transform=axes[0].get_yaxis_transform(), ha="right", va="center", fontsize=9.5,
+                     fontweight="bold", color=INK)
+    axes[0].set_yticks([r[0] for r in rows], [r[3] for r in rows], fontsize=9.5, color=INK)
+    fig.suptitle(title, x=0.02, ha="left", fontsize=12, fontweight="bold", color=INK)
+    fig.text(0.02, 0.02, note, fontsize=7.5, color=INK2, va="bottom", linespacing=1.5)
     save(fig, name)
 
 
@@ -718,17 +725,26 @@ def main() -> int:
     fig_forest(con)
     fig_training_curves(acc)
     fig_ablation(acc, tok, con)
-    fig_ablation_dots(tok, con, [
-        ("8B executor", [("e8", "jev_no_branch", "No\nBRANCH"), ("e8", "jev_no_backtrack", "No\nBACKTRACK")]),
-        ("14B executor", [("e14", "jev_no_branch", "No\nBRANCH"), ("e14", "jev_no_backtrack", "No\nBACKTRACK")])],
-        "Removing BRANCH or BACKTRACK", "fig12_action_ablation",
-        "Five-split macro accuracy, eval seed 0. Line = paired bootstrap 95% CI;\nfilled dot = permutation p < 0.05. Tokens = executor\ncompletion tokens per question vs full Jev.")
-    fig_ablation_dots(tok, con, [
-        ("8B executor", [("e8", "jev_qmem", "Question\nmemory"), ("e8", "jev_smem", "State\nmemory"),
-                         ("e8", "jev_rmem", "Random\nmemory")])],
-        "Adding memory to Jev", "fig13_memory_ablation",
-        "Five-split macro accuracy, 8B executor, eval seed 0.\nLine = paired bootstrap 95% CI; filled dot = "
-        "permutation p < 0.05. Random memory is the control.\nState memory vs Jev was predeclared (Holm p = 0.89).")
+    jev = lambda k: (k, "jev")                                   # noqa: E731
+    fig_dot_rows(tok, con, [
+        ("8B executor", [("e8", "jev_no_branch", "No BRANCH"), ("e8", "jev_no_backtrack", "No BACKTRACK")]),
+        ("14B executor", [("e14", "jev_no_branch", "No BRANCH"), ("e14", "jev_no_backtrack", "No BACKTRACK")])],
+        [("vs full Jev", jev)], "Removing BRANCH or BACKTRACK from Jev", "fig12_action_ablation",
+        "Five-split macro accuracy, eval seed 0. Line = paired bootstrap 95% CI; filled = permutation p < 0.05\n"
+        "(exploratory). tokens = executor completion tokens per question vs full Jev.")
+    fig_dot_rows(tok, con, [
+        ("8B executor", [("e8", "jev_qmem", "Question memory"), ("e8", "jev_smem", "State memory"),
+                         ("e8", "jev_rmem", "Random memory")])],
+        [("vs full Jev (no memory)", jev)], "Adding memory to Jev", "fig13_memory_ablation",
+        "Five-split macro accuracy, eval seed 0. Line = paired bootstrap 95% CI; filled = p < 0.05. Random memory is\n"
+        "the control. State memory vs Jev was predeclared (Holm p shown); the others are exploratory (permutation p).")
+    sizes = [(c, f"{v} controller") for c, v in CTRL.items()]
+    fig_dot_rows(tok, con, [(EX[e], [(e, c, lab) for c, lab in sizes]) for e in ("e8", "e14")],
+                 [("GRPO vs prompted Qwen (same size)", lambda c: (f"grpo_{c}", f"b4_{c}")),
+                  ("GRPO vs Jev", lambda c: (f"grpo_{c}", "jev"))],
+                 "Multi-turn GRPO controllers", "fig14_grpo_results",
+                 "Five-split macro accuracy, eval seed 0. Line = paired bootstrap 95% CI; filled = Holm-corrected p < 0.05 "
+                 "(12 predeclared contrasts).\ntokens = executor completion tokens per question, GRPO vs the comparison arm.")
     diagram_jev()
     diagram_grpo()
     diagram_inference()
