@@ -507,7 +507,7 @@ def fig_ablation(acc, tok, con):
     save(fig, "fig12b_action_ablation_detail")
 
 
-def fig_dot_rows(tok, con, groups, panels, title, name, note):
+def fig_dot_rows(tok, con, groups, panels, title, name, note=None, show_p=True, panel_w=4.9, row_h=0.5):
     """Horizontal dot plot, one row per variant: dot = five-split macro Δ accuracy (a − b) with a paired-bootstrap 95%
     CI; filled orange = significant (Holm p for predeclared contrasts, else permutation p, < 0.05). Each panel lists
     Δ, p and the executor-token change (a vs b) in columns on its right.
@@ -522,12 +522,15 @@ def fig_dot_rows(tok, con, groups, panels, title, name, note):
             y -= 1.0
         y -= 0.3
     ybot = rows[-1][0] - 0.4
-    fig, axes = plt.subplots(1, len(panels), figsize=(4.9 * len(panels) + 1.3, 0.5 * (len(rows) + len(groups)) + 1.9),
-                             sharey=True, squeeze=False)
+    # layout in inches: label gutter | panel | number columns | panel | number columns
+    cols = [(0.8, "Δ acc."), (1.5, "p"), (2.15, "tokens")] if show_p else [(0.85, "Δ acc."), (1.75, "tokens")]
+    colw, left_in, top_in, bot_in = cols[-1][0] + 0.15, 1.45, 0.62, 1.05 if note else 0.62
+    W = left_in + len(panels) * (panel_w + colw)
+    H = row_h * (len(rows) + len(groups)) + top_in + bot_in
+    fig, axes = plt.subplots(1, len(panels), figsize=(W, H), sharey=True, squeeze=False)
     axes = axes[0]
-    fig.subplots_adjust(left=1.45 / (4.9 * len(panels) + 1.3), right=0.985 - 1.45 / (4.9 * len(panels) + 1.3),
-                        wspace=0.62, top=1 - 0.62 / (0.5 * (len(rows) + len(groups)) + 1.9),
-                        bottom=1.05 / (0.5 * (len(rows) + len(groups)) + 1.9))
+    fig.subplots_adjust(left=left_in / W, right=1 - colw / W, wspace=colw / panel_w, top=1 - top_in / H,
+                        bottom=bot_in / H)
     for ax, (sub, pair) in zip(axes, panels):
         tr = ax.get_yaxis_transform()
         lo_all, hi_all = 0.0, 0.0
@@ -544,13 +547,16 @@ def fig_dot_rows(tok, con, groups, panels, title, name, note):
             ax.scatter([d], [yy], s=80, color=col if sig else "white", edgecolor=col, linewidth=2, zorder=3)
             ptxt = "< 0.001" if p < 0.001 else f"{p:.3f}" if p < 0.01 else f"{p:.2f}"
             dt = 100 * (float(tok[(e, a)]["tok_macro"]) / float(tok[(e, b)]["tok_macro"]) - 1)
-            ax.text(1.17, yy, f"{d:+.1f}", transform=tr, ha="right", va="center", fontsize=10, fontweight="bold",
-                    color=INK)
-            ax.text(1.36, yy, ptxt, transform=tr, ha="right", va="center", fontsize=8.5, color=INK2)
-            ax.text(1.58, yy, f"{dt:+.0f}%", transform=tr, ha="right", va="center", fontsize=8.5, color=INK2)
+            vals = {"Δ acc.": (f"{d:+.1f}", 10, INK, "bold"), "p": (ptxt, 8.5, INK2, "normal"),
+                    "tokens": (f"{dt:+.0f}%", 8.5, INK2, "normal")}
+            for xin, h in cols:
+                txt, fs, cl, fw = vals[h]
+                ax.text(1 + xin / panel_w, yy, txt, transform=tr, ha="right", va="center", fontsize=fs, color=cl,
+                        fontweight=fw)
         top = heads[0][0]
-        for xx, h in ((1.17, "Δ acc."), (1.36, "p"), (1.58, "tokens")):
-            ax.text(xx, top, h, transform=tr, ha="right", va="center", fontsize=8, color=INK2, fontweight="bold")
+        for xin, h in cols:
+            ax.text(1 + xin / panel_w, top, h, transform=tr, ha="right", va="center", fontsize=8, color=INK2,
+                    fontweight="bold")
         ax.axvline(0, color=INK2, linewidth=1, zorder=1)
         span = hi_all - lo_all
         ax.set_xlim(min(-1.0, lo_all - 0.08 * span), max(1.0, hi_all + 0.08 * span))
@@ -565,7 +571,8 @@ def fig_dot_rows(tok, con, groups, panels, title, name, note):
                      fontweight="bold", color=INK)
     axes[0].set_yticks([r[0] for r in rows], [r[3] for r in rows], fontsize=9.5, color=INK)
     fig.suptitle(title, x=0.02, ha="left", fontsize=12, fontweight="bold", color=INK)
-    fig.text(0.02, 0.02, note, fontsize=7.5, color=INK2, va="bottom", linespacing=1.5)
+    if note:
+        fig.text(0.02, 0.02, note, fontsize=7.5, color=INK2, va="bottom", linespacing=1.5)
     save(fig, name)
 
 
@@ -730,21 +737,20 @@ def main() -> int:
         ("8B executor", [("e8", "jev_no_branch", "No BRANCH"), ("e8", "jev_no_backtrack", "No BACKTRACK")]),
         ("14B executor", [("e14", "jev_no_branch", "No BRANCH"), ("e14", "jev_no_backtrack", "No BACKTRACK")])],
         [("vs full Jev", jev)], "Removing BRANCH or BACKTRACK from Jev", "fig12_action_ablation",
-        "Five-split macro accuracy, eval seed 0. Line = paired bootstrap 95% CI; filled = permutation p < 0.05\n"
-        "(exploratory). tokens = executor completion tokens per question vs full Jev.")
+        show_p=False, panel_w=7.5, row_h=0.36)
     fig_dot_rows(tok, con, [
         ("8B executor", [("e8", "jev_qmem", "Question memory"), ("e8", "jev_smem", "State memory"),
                          ("e8", "jev_rmem", "Random memory")])],
         [("vs full Jev (no memory)", jev)], "Adding memory to Jev", "fig13_memory_ablation",
-        "Five-split macro accuracy, eval seed 0. Line = paired bootstrap 95% CI; filled = p < 0.05. Random memory is\n"
-        "the control. State memory vs Jev was predeclared (Holm p shown); the others are exploratory (permutation p).")
+        show_p=False, panel_w=7.5, row_h=0.36)
     sizes = [(c, f"{v} controller") for c, v in CTRL.items()]
     fig_dot_rows(tok, con, [(EX[e], [(e, c, lab) for c, lab in sizes]) for e in ("e8", "e14")],
                  [("GRPO vs prompted Qwen (same size)", lambda c: (f"grpo_{c}", f"b4_{c}")),
                   ("GRPO vs Jev", lambda c: (f"grpo_{c}", "jev"))],
                  "Multi-turn GRPO controllers", "fig14_grpo_results",
                  "Five-split macro accuracy, eval seed 0. Line = paired bootstrap 95% CI; filled = Holm-corrected p < 0.05 "
-                 "(12 predeclared contrasts).\ntokens = executor completion tokens per question, GRPO vs the comparison arm.")
+                 "(12 predeclared contrasts).\ntokens = executor completion tokens per question, GRPO vs the comparison arm.",
+                 panel_w=3.7)
     diagram_jev()
     diagram_grpo()
     diagram_inference()
