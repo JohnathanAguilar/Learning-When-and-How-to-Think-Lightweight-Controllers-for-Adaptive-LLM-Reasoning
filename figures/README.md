@@ -18,7 +18,8 @@ Each figure is saved as PNG (200 dpi) and PDF. Re-run the script after the repor
 | `fig06_action_distribution` | Share of CONTINUE / BRANCH / BACKTRACK / ANSWER decisions for Jev, prompted and GRPO controllers |
 | `fig07_primary_contrasts_forest` | All 19 predeclared primary contrasts (Phase 1: 7, Phase 2: 12) with paired bootstrap 95% CIs and Holm p |
 | `fig08_grpo_training_curves` | Calibration accuracy over GRPO iterations for the six runs; dot = predeclared best checkpoint |
-| `fig12_action_ablation` | Simple (poster) version: five-split macro Δ accuracy vs full Jev for Jev without BRANCH / without BACKTRACK, per executor, with the token change underneath |
+| `fig12_action_ablation` | Poster version (portrait dot plot): five-split macro Δ accuracy vs full Jev with 95% CI for no-BRANCH / no-BACKTRACK on each executor; token change under each label |
+| `fig13_memory_ablation` | Same style for the memory variants (question, state, random-control memory) vs full Jev, 8B executor |
 | `fig12b_action_ablation_detail` | Jev without BRANCH / without BACKTRACK vs full Jev: Δ accuracy (pp) and Δ executor tokens (%) per split and macro, both executors; macro bootstrap CI + permutation p, † McNemar p < 0.05 |
 | `fig09_method_jev_diagram` | Method diagram (top-down): the stepwise inference loop with the hosted Jev controller |
 | `fig10_method_grpo_diagram` | Method diagram (top-down): the GRPO training loop and predeclared checkpoint selection |
