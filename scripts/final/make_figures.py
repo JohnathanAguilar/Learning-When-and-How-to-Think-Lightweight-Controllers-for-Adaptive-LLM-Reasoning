@@ -181,7 +181,9 @@ def fig_split_heatmap(acc):
 
 def fig_acc_vs_tokens(acc, tok, prompted=True):
     """prompted=False: no prompted-Qwen points or prompted -> GRPO arrows (fig04b)."""
-    fam = {"Static baselines": (NEUTRAL, "s", ["cot", "continue_only", "fixed2"]),
+    fam = {"CoT": (NEUTRAL, "s", ["cot"]),                     # static baselines: one shape each
+           "CONTINUE-only": (NEUTRAL, "P", ["continue_only"]),
+           "Fixed two paths": (NEUTRAL, "X", ["fixed2"]),
            "Jev (no memory, ablations)": (S1, "o", ["jev", "jev_no_branch", "jev_no_backtrack"]),
            "Prompted Qwen": (S2, "^", ["b4_c06", "b4_c17", "b4_c4"]),
            "GRPO": (S3, "D", ["grpo_c06", "grpo_c17", "grpo_c4"])}
@@ -207,8 +209,8 @@ def fig_acc_vs_tokens(acc, tok, prompted=True):
                 continue
             pts = [(tok[(e, a)]["tok_macro"], 100 * acc[(e, a)]["macro"], a) for a in arms]
             on = [q for q in pts if q[1] >= lo]
-            ax.scatter([q[0] for q in on], [q[1] for q in on], s=50, color=col, marker=mk, edgecolor="white",
-                       linewidth=1.5, zorder=3, label=name)
+            ax.scatter([q[0] for q in on], [q[1] for q in on], s=70 if mk in "PX" else 50, color=col, marker=mk,
+                       edgecolor="white", linewidth=1.2 if mk in "PX" else 1.5, zorder=3, label=name)
             for x, yv, a in pts:
                 if yv < lo:     # off-scale outlier: marker on the floor + value
                     ax.scatter([x], [lo + 0.25], s=50, color=col, marker="v", edgecolor="white", linewidth=1.5,
@@ -225,7 +227,7 @@ def fig_acc_vs_tokens(acc, tok, prompted=True):
         ax.set_ylim(lo, hi)
         hgrid(ax, "both")
     axes[0].set_ylabel("Five-split macro accuracy (%)")
-    axes[1].legend(loc="upper left", fontsize=8)
+    axes[0].legend(loc="upper left", fontsize=8)
     fig.suptitle("Accuracy vs executor compute" + (" (arrows: prompted → GRPO, same controller)" if prompted
                  else ": GRPO, Jev and static baselines"), fontweight="bold", color=INK, y=1.02)
     save(fig, "fig04_accuracy_vs_tokens" if prompted else "fig04b_accuracy_vs_tokens_no_prompted")
