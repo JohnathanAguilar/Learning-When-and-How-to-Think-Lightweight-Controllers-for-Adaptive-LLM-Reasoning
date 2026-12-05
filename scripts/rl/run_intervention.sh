@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reward + loss change (plan stage B): size pilots on E8-C17, then full runs on E8-C17, E8-C4 and E14-C17.
+# Reward + loss change (plan stage B): size pilots on E8-C17, then full runs on E8-C17, E8-C4, E14-C17 and E14-C4.
 # Re-running skips finished runs (adapter_final exists) and moves incomplete ones aside.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -41,4 +41,5 @@ train "rl_e8_c4_intervention_v1_trainseed01" 8 4 $R & b=$!
 wait_all $a $b
 serve 14
 train "rl_e14_c17_intervention_v1_trainseed01" 14 1.7 $R
+train "rl_e14_c4_intervention_v1_trainseed01" 14 4 $R
 echo "$(date -Is) queue done"

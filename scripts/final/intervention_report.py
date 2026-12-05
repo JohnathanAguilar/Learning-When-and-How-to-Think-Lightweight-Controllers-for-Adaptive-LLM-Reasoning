@@ -3,6 +3,8 @@ splits, eval seed 0 (scripts/run_final_intervention.sh). Compares against the Ph
 
   * Primary (fixed before results were read), Holm-adjusted over 3: new GRPO − Phase 2 GRPO for E8-C1.7B, E8-C4B,
     E14-C1.7B. Same executor, controller size, budgets, view, actions, splits and eval seed; only the training differs.
+  * Added cell E14-C4B (trained after the first three results were read): new − Phase 2 GRPO, reported unadjusted
+    and outside the primary family. Skipped if its runs are not all present.
   * Exploratory (unadjusted): new GRPO vs Jev, prompted controller (same size), CONTINUE-only and fixed two paths.
 These splits were already used in the Phase 1/2 reports (which motivated this follow-up), so all results are an
 exploratory follow-up, not an independent confirmation.
@@ -27,7 +29,8 @@ import phase2_report as p2  # noqa: E402
 ROOT = p1.ROOT
 OUT = ROOT / "results" / "final" / "intervention"
 SPLITS, SHORT, pct, macro, paired, holm = p1.SPLITS, p1.SHORT, p1.pct, p1.macro, p1.paired, p1.holm
-CELLS = [("e8", "c17"), ("e8", "c4"), ("e14", "c17")]
+PRIMARY_CELLS = [("e8", "c17"), ("e8", "c4"), ("e14", "c17")]
+ADDED_CELLS = [("e14", "c4")]
 
 
 def label(arm: str) -> str:
@@ -52,6 +55,8 @@ def best_iter(e: str, c: str) -> str:
 
 def main() -> int:
     data = load()
+    added = [(e, c) for e, c in ADDED_CELLS if all(s in data.get((e, f"new_{c}"), {}) for s in SPLITS)]
+    CELLS = PRIMARY_CELLS + added
     keys = [(e, a) for e, c in CELLS for a in ("continue_only", "jev", f"b4_{c}", f"grpo_{c}", f"new_{c}")]
     missing = [(k, s) for k in keys for s in SPLITS if k not in data or s not in data[k]]
     if missing:
@@ -109,7 +114,8 @@ def main() -> int:
                         "p_perm": r["p_perm"], "p_holm": pa, "d_tokens": dt})
         return out + [""], crs
 
-    primary = [(e, f"new_{c}", f"grpo_{c}") for e, c in CELLS]
+    primary = [(e, f"new_{c}", f"grpo_{c}") for e, c in PRIMARY_CELLS]
+    extra = [(e, f"new_{c}", f"grpo_{c}") for e, c in added]
     expl = [(e, f"new_{c}", b) for e, c in CELLS for b in ("jev", f"b4_{c}", "continue_only")]
     L += ["", "## 2. Paired contrasts", "",
           "Per-split cells: Δ points, then fixes / breaks; the exact McNemar p is shown when < 0.05 (unadjusted).", ""]
@@ -117,6 +123,10 @@ def main() -> int:
     L += blk
     blk, ex = block("2b. Exploratory (unadjusted)", expl, False)
     L += blk
+    if extra:
+        blk, ad = block("2c. Added cell, trained after the first results were read (unadjusted)", extra, False)
+        L += blk
+        ex += ad
     with (OUT / "contrasts.csv").open("w", newline="") as fh:
         allc = [dict(c, set="primary") for c in prim] + [dict(c, set="exploratory") for c in ex]
         w = csv.DictWriter(fh, fieldnames=list(allc[0]))

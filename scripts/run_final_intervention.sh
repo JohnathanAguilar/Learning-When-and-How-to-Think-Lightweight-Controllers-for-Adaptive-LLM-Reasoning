@@ -32,6 +32,7 @@ serve() { CFG=configs/executor_server_e$1_final_intervention.yaml scripts/rl/swi
 
 serve 14
 run_arm 14 17
+run_arm 14 4
 serve 8
 run_arm 8 17 & sleep 30
 run_arm 8 4 &
