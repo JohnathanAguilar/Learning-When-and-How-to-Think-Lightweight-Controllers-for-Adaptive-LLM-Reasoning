@@ -8,7 +8,7 @@ from egpc.actions import ALL_ACTIONS, Action
 from egpc.budget import Budget
 from egpc.executor.llm_client import render_header
 from egpc.rl.grpo import (DecisionSample, HeadSample, build_samples, clipped_objective, exact_kl,
-                          group_advantages, masked_log_softmax)
+                          group_advantages, masked_entropy, masked_log_softmax)
 from egpc.rl.policy import AsyncBatchScorer, LearnedPolicy
 from egpc.rl.reward import reward, reward_for
 from egpc.rl.trainer import update
@@ -163,3 +163,44 @@ def test_std_floor_keeps_cost_only_groups_small():
     assert max(abs(a) for a in adv) > 1.0
     adv, _ = group_advantages([0.95, 0.94, 0.96, 0.95], std_floor=0.1)
     assert max(abs(a) for a in adv) < 0.15
+
+
+# ------------------------------------------------------------------ entropy bonus / smaller token penalty
+
+def test_masked_entropy_matches_closed_form_and_has_finite_gradients():
+    logits = torch.zeros(2, 4, requires_grad=True)
+    mask = torch.tensor([[True, True, False, True], [True, False, False, False]])
+    h = masked_entropy(masked_log_softmax(logits, mask), mask)
+    assert h.tolist() == pytest.approx([math.log(3), 0.0])
+    h.sum().backward()
+    assert torch.isfinite(logits.grad).all()
+
+
+def test_entropy_coef_zero_is_the_old_loss_and_positive_coef_is_weighted():
+    new, old = torch.tensor([-0.5, -1.0]), torch.tensor([-0.6, -0.9])
+    adv, w, kl, h = torch.tensor([1.0, -1.0]), torch.tensor([0.25, 0.75]), torch.tensor([0.1, 0.2]), torch.tensor([0.3, 0.7])
+    kw = {"clip_eps": 0.2, "beta": 0.02}
+    base, _ = clipped_objective(new, old, adv, w, kl, **kw)
+    zero, _ = clipped_objective(new, old, adv, w, kl, entropy=h, entropy_coef=0.0, **kw)
+    bonus, _ = clipped_objective(new, old, adv, w, kl, entropy=h, entropy_coef=0.01, **kw)
+    assert zero.item() == base.item()
+    assert bonus.item() == pytest.approx(base.item() - 0.01 * (0.25 * 0.3 + 0.75 * 0.7))
+
+
+def test_entropy_bonus_gradient_raises_entropy():
+    logits = torch.tensor([[3.0, 0.0, 0.0, 9.0]], requires_grad=True)
+    mask = torch.tensor([[True, True, True, False]])
+    lp = masked_log_softmax(logits, mask)
+    z = torch.zeros(1)
+    loss, _ = clipped_objective(lp[:, 0], lp[:, 0].detach(), z, torch.ones(1), z, clip_eps=0.2, beta=0.0,
+                                entropy=masked_entropy(lp, mask), entropy_coef=0.01)
+    loss.backward()
+    with torch.no_grad():
+        after = masked_entropy(masked_log_softmax(logits - logits.grad, mask), mask)
+    assert after.item() > masked_entropy(lp, mask).item()
+
+
+def test_gated_reward_with_smaller_lambda():
+    assert reward(True, 2000, lam=0.05, ref_budget=2000, kind="gated") == pytest.approx(0.95)
+    assert reward(True, 2000, lam=0.0, ref_budget=2000, kind="gated") == 1.0
+    assert reward(False, 2000, lam=0.05, ref_budget=2000, kind="gated") == 0.0

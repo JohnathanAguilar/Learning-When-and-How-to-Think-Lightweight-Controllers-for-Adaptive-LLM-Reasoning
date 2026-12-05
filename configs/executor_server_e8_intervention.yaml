@@ -1,0 +1,19 @@
+# Phase III executor E8 (scripts/serve_vllm.sh). Same sampling / max_model_len / thinking-off as every size; AWQ
+# 4-bit for all three sizes (matched quantization). Executor alone on GPU 0.
+model: Qwen/Qwen3-8B-AWQ
+base_url: http://127.0.0.1:8000/v1
+api_key: EMPTY
+enable_thinking: false        # default for every method; B0a overrides to true
+sampling:                     # Qwen3 non-thinking recommendation
+  temperature: 0.7
+  top_p: 0.8
+  top_k: 20
+max_tokens: 2048
+concurrency: 16
+request_timeout_s: 1800
+server:                       # used by scripts/serve_vllm.sh
+  host: 127.0.0.1
+  port: 8000
+  max_model_len: 12288
+  gpu_memory_utilization: 0.35   # intervention runs: one GPU shared with up to 3 trainers
+  reasoning_parser: qwen3

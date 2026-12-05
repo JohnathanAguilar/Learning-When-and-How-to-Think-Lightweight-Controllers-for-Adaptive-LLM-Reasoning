@@ -14,6 +14,9 @@ Fixed, documented choices (change only with a note in notes/week_checkpoints.md)
 - KL_t = exact KL(pi_theta || pi_ref) of the masked categorical(s) at that decision (action head plus checkpoint
   head when scored); pi_ref = the initial policy (LoRA adapter disabled). The action sets are tiny, so the
   exact KL is cheap and has no estimator variance.
+- Optional entropy bonus (`entropy_coef` alpha, default 0 = the loss above): + alpha * H_t inside the sum, so the
+  same per-episode weights apply. H_t = unnormalized entropy of the masked action head only, at the rollout
+  temperature, for scored decisions (never forced ones) of kept groups.
 """
 
 from __future__ import annotations
@@ -36,6 +39,12 @@ def exact_kl(logp: torch.Tensor, logq: torch.Tensor, mask: torch.Tensor) -> torc
     # fill the -inf entries BEFORE the product: torch.where alone would still back-propagate 0 * nan
     lp, lq = logp.masked_fill(~mask, 0.0), logq.masked_fill(~mask, 0.0)
     return (lp.exp() * mask * (lp - lq)).sum(-1)
+
+
+def masked_entropy(logp: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    """Entropy (nats) per row over the eligible options."""
+    lp = logp.masked_fill(~mask, 0.0)        # before the product, as in exact_kl: avoids 0 * -inf gradients
+    return -(lp.exp() * mask * lp).sum(-1)
 
 
 def group_advantages(rewards: list[float], eps: float = 1e-6, std_floor: float = 0.0) -> tuple[list[float], bool]:
@@ -97,15 +106,20 @@ def build_samples(groups: list[list[tuple[float, list[DecisionSample]]]], eps: f
 
 
 def clipped_objective(new_logp: torch.Tensor, old_logp: torch.Tensor, adv: torch.Tensor, weight: torch.Tensor,
-                      kl: torch.Tensor, *, clip_eps: float, beta: float) -> tuple[torch.Tensor, dict[str, float]]:
+                      kl: torch.Tensor, *, clip_eps: float, beta: float, entropy: torch.Tensor | None = None,
+                      entropy_coef: float = 0.0) -> tuple[torch.Tensor, dict[str, float]]:
     """Weighted loss for a minibatch of decisions (weights already contain 1/(G' T_i))."""
     ratio = torch.exp(new_logp - old_logp)
     s1 = ratio * adv
     s2 = torch.clamp(ratio, 1 - clip_eps, 1 + clip_eps) * adv
     per = torch.minimum(s1, s2) - beta * kl
+    if entropy is not None and entropy_coef:
+        per = per + entropy_coef * entropy
     loss = -(weight * per).sum()
     with torch.no_grad():
         clipped = ((ratio < 1 - clip_eps) | (ratio > 1 + clip_eps)).float()
         stats = {"ratio_mean": ratio.mean().item(), "ratio_max": ratio.max().item(),
                  "clip_frac": clipped.mean().item(), "kl_mean": kl.mean().item()}
+        if entropy is not None:
+            stats["entropy_mean"] = entropy.mean().item()
     return loss, stats

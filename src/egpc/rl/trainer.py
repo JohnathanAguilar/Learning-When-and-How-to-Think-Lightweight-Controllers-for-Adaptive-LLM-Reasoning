@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from egpc.actions import Action
-from egpc.rl.grpo import DecisionSample, build_samples, clipped_objective, exact_kl, masked_log_softmax
+from egpc.rl.grpo import DecisionSample, build_samples, clipped_objective, exact_kl, masked_entropy, masked_log_softmax
 from egpc.rl.policy import AsyncBatchScorer, LearnedPolicy, uses_checkpoint_head
 from egpc.rl.rollout import Episode, collect_groups, episode_seed, run_episode
 
@@ -73,6 +73,7 @@ def minibatch_loss(controller, chunk: list[DecisionSample], cfg: dict[str, Any])
     new = logp_a.gather(1, idx[:, None]).squeeze(1)
     ref_a = torch.stack([s.meta["_ref_a"] for s in chunk]).to(dev)
     kl = exact_kl(logp_a, ref_a, mask_a)
+    ent = masked_entropy(logp_a, mask_a)
     ck_pos = [i for i, s in enumerate(chunk) if s.ckpt is not None]
     if ck_pos:
         ck = [chunk[i] for i in ck_pos]
@@ -87,7 +88,8 @@ def minibatch_loss(controller, chunk: list[DecisionSample], cfg: dict[str, Any])
     adv = torch.tensor([s.advantage for s in chunk], device=dev)
     w = torch.tensor([s.weight for s in chunk], device=dev)
     return clipped_objective(new, old, adv, w, kl, clip_eps=float(cfg.get("clip_eps", 0.2)),
-                             beta=float(cfg.get("beta", 0.02)))
+                             beta=float(cfg.get("beta", 0.02)), entropy=ent,
+                             entropy_coef=float(cfg.get("entropy_coef", 0.0)))
 
 
 def update(controller, optimizer, samples: list[DecisionSample], cfg: dict[str, Any]) -> list[dict[str, float]]:
@@ -123,7 +125,7 @@ def update(controller, optimizer, samples: list[DecisionSample], cfg: dict[str, 
             optimizer.step()
             out.append({"epoch": epoch, "loss": agg["loss"], "grad_norm": float(gn), **(gap if epoch == 0 else {}),
                         "max_mem_gb": round(torch.cuda.max_memory_allocated() / 2 ** 30, 2) if torch.cuda.is_available() else 0,
-                        **{k: agg[k] / n for k in ("ratio_mean", "clip_frac", "kl_mean")},
+                        **{k: agg[k] / n for k in ("ratio_mean", "clip_frac", "kl_mean", "entropy_mean")},
                         "ratio_max": agg["ratio_max"] / n})
     controller.model.eval()
     for s in samples:
