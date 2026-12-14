@@ -1,0 +1,39 @@
+# Frozen action implementation "ckpt" (2026-11-27): identical to actions_frozen.yaml v2 except that the
+# controller chooses WHERE to BACKTRACK / BRANCH (second masked categorical head, src/egpc/rl/policy.py).
+# Selected with `use_frozen_actions: ckpt`. A4 (fixed checkpoints) = the v2 file.
+# backtrack_mode: policy -> rollback target from the controller, clamped to [min_checkpoint, latest own step]
+#                 (min_checkpoint keeps >= 1 own reasoning step, as in v2). A None checkpoint = one_checkpoint.
+# branch_point: policy   -> fork from the controller's checkpoint, clamped to 1..current.
+_version: "2026-11-27-ckpt"
+prompt_file: prompts/baselines/standard_cot.txt
+stepwise:
+  step_tokens: 120
+  paragraph_max_tokens: 512
+  stop: ["\n\n"]
+actions:
+  aux_temperature: 0.0
+  answer_mode: soft
+  answer_soft_max_tokens: 256
+  answer_max_tokens: 48
+  selector_max_tokens: 512
+  branch_mode: resample
+  branch_point: policy
+  verify_mode: v0
+  backtrack_mode: policy
+  backtrack_regen: resample
+  jev_config: configs/jev.yaml
+budget:
+  enabled_actions: [CONTINUE, BRANCH, BACKTRACK, ANSWER]
+  max_backtracks_per_path: 1
+  answer_min_steps: 0
+  max_steps_per_path: 64
+  max_decisions_per_path: 8
+  max_paths: 2
+  fork_budget: 1
+  answer_reserve_tokens: 64
+executor:
+  enable_thinking: false
+  sampling:
+    temperature: 0.7
+    top_p: 0.8
+    top_k: 20

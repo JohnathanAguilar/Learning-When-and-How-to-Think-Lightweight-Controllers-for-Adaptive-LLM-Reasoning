@@ -1,0 +1,17 @@
+name: rl_b6_grpo_single
+method: stepwise
+policy: learned
+description: >-
+  B6: single-intervention GRPO controller (local action optimization). Greedy at evaluation. Set controller.adapter to the trained adapter (--set controller.adapter=...).
+controller:
+  model: Qwen/Qwen3-1.7B
+  adapter: null
+  mode: greedy
+  recent_chars: 1500
+  max_batch: 16
+use_frozen_actions: true      # actions_frozen v2: CONTINUE / BRANCH / BACKTRACK (one_checkpoint) / ANSWER
+budget:                       # = B2 v2 (b2_jev_adaptive)
+  max_completion_tokens: 6144
+  max_path_tokens: 4096
+executor:
+  max_tokens: 4096

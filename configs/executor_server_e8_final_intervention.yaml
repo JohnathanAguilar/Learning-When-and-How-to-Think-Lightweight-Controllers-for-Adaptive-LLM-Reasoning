@@ -1,0 +1,20 @@
+# Intervention final test: the Phase 2 eval server config, on port 8000 (one GPU, one block at a time).
+# Final-evaluation Phase 2 server config for Qwen3-8B-AWQ: identical to the eval config except memory utilization.
+# 4-bit for all three sizes (matched quantization). Executor alone on GPU 0.
+model: Qwen/Qwen3-8B-AWQ
+base_url: http://127.0.0.1:8000/v1
+api_key: EMPTY
+enable_thinking: false        # default for every method; B0a overrides to true
+sampling:                     # Qwen3 non-thinking recommendation
+  temperature: 0.7
+  top_p: 0.8
+  top_k: 20
+max_tokens: 2048
+concurrency: 16
+request_timeout_s: 1800
+server:                       # used by scripts/serve_vllm.sh
+  host: 127.0.0.1
+  port: 8000
+  max_model_len: 12288
+  gpu_memory_utilization: 0.50   # Phase 2: shares its GPU with the 6 controllers of its block (0.62 OOMed the 4B controller, 2026-11-29)
+  reasoning_parser: qwen3

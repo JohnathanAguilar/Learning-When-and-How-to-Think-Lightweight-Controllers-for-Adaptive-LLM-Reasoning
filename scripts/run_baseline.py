@@ -31,6 +31,17 @@ from egpc.utils.seeding import example_seed, set_global_seed
 METHODS = {"native_cot": run_cot, "prompted_cot": run_cot, "stepwise": run_stepwise}
 
 
+def apply_override(method: dict, kv: str) -> None:
+    import yaml
+
+    key, _, value = kv.partition("=")
+    *path, last = key.split(".")
+    node = method
+    for k in path:
+        node = node.setdefault(k, {})
+    node[last] = yaml.safe_load(value)
+
+
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--method", required=True, help="path to a configs/methods/*.yaml")
@@ -42,10 +53,17 @@ async def main() -> int:
                     help="per-path generation budget (B0: max_tokens; stepwise: max_path_tokens, total scaled)")
     ap.add_argument("--concurrency", type=int, default=None)
     ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                    help="override a method key (dotted, YAML value), e.g. controller.adapter=results/rl/x/adapter_final")
+    ap.add_argument("--tag", default=None, help="suffix for the run directory name")
+    ap.add_argument("--executor-model", default=None, help="override the executor model (e.g. Qwen/Qwen3-14B-AWQ)")
+    ap.add_argument("--results-dir", default=None, help="override base.yaml results_dir")
     args = ap.parse_args()
 
     cfg = load_config(args.method)
     base, ex, method = cfg["base"], cfg["executor"], cfg["method"]
+    for kv in args.set:
+        apply_override(method, kv)
     if args.limit is not None:
         base["limit"] = args.limit
     if args.max_tokens:
@@ -61,6 +79,10 @@ async def main() -> int:
                 b["max_path_tokens"] = n
     if args.seed is not None:
         base["seed"] = args.seed
+    if args.executor_model:
+        ex["model"] = args.executor_model
+    if args.results_dir:
+        base["results_dir"] = args.results_dir
     if args.concurrency:
         ex["concurrency"] = args.concurrency
     seed = base["seed"]
@@ -79,6 +101,8 @@ async def main() -> int:
                       seed, ids=manifest["ids"] if manifest else None)
     grader = grader_for(d["kind"])
     ctrl = method.get("controller") or {}
+    if method.get("policy") == "linucb":
+        ctrl["domain"] = ctrl.get("domain") or domain_for(d["kind"])
     if memory_mode(ctrl):
         # B3 / M / random memory: retrieve only from this dataset's domain of the training-only memory
         ctrl["domain"] = ctrl.get("domain") or domain_for(d["kind"])
@@ -91,7 +115,7 @@ async def main() -> int:
         print(f"Executor serves {info['models']}, config expects {ex['model']}", file=sys.stderr)
         return 1
 
-    run_dir = make_run_dir(base["results_dir"], f"{method['name']}_{dkey}")
+    run_dir = make_run_dir(base["results_dir"], f"{method['name']}_{dkey}" + (f"_{args.tag}" if args.tag else ""))
     pred_path = run_dir / "predictions.jsonl"
     write_json(run_dir / "config.json", {**cfg, "dataset_key": dkey, "dataset_resolved": d,
                                          "manifest": {k: v for k, v in (manifest or {}).items() if k != "ids"},

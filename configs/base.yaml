@@ -36,6 +36,60 @@ datasets:
     kind: game24
     split: train
     ids: data/splits/game24_memory.json
+  # --- RL controller (2026-11-27; scripts/rl/make_rl_splits.py): training + calibration, disjoint from every
+  # dev / test / held-out manifest. ---
+  math_rl_train:
+    kind: math_train
+    split: train
+    ids: data/splits/math_rl_train.json
+  math_rl_cal:
+    kind: math_train
+    split: train
+    ids: data/splits/math_rl_cal.json
+  game24_rl_train:
+    kind: game24
+    split: train
+    ids: data/splits/game24_rl_train.json
+  game24_rl_cal:
+    kind: game24
+    split: train
+    ids: data/splits/game24_rl_cal.json
+  # Larger training pools (2026-11-28; scripts/rl/make_rl_splits_xl.py): supersets of *_rl_train + memory pools.
+  math_rl_train_xl:
+    kind: math_train
+    split: train
+    ids: data/splits/math_rl_train_xl.json
+  game24_rl_train_xl:
+    kind: game24
+    split: train
+    ids: data/splits/game24_rl_train_xl.json
+  # --- Fresh held-out final test (never run before the final eval; the *_seen sets below are secondary). ---
+  math_heldout:      # MATH test minus MATH-500, MATH-500 strata
+    kind: math_test
+    split: test
+    ids: data/splits/math_heldout.json
+  game24_heldout:    # 24.csv rows 1100-1199 (harder than 900-999: mean solve rate 75.0% vs 85.9%)
+    kind: game24
+    split: test
+    ids: data/splits/game24_heldout.json
+  # Expanded final held-out set (2026-11-29; scripts/make_heldout_splits.py, audit in data/splits/heldout_audit.json).
+  # Never run before the final eval. math_heldout_1000 is a superset of math_heldout (the plan's "math_heldout (1,000)").
+  math_heldout_1000: # frozen math_heldout 500 + 500 new from MATH test minus MATH-500, MATH-500 strata
+    kind: math_test
+    split: test
+    ids: data/splits/math_heldout_1000.json
+  compmath_heldout:  # AIME 2025/2026, HMMT Feb 2025/2026, AMC 2023 (163, pinned revisions)
+    kind: compmath
+    split: test
+    ids: data/splits/compmath_heldout.json
+  olympiad_heldout:  # OlympiadBench OE_TO_maths_en_COMP, single answer, no unit (500)
+    kind: olympiadbench
+    split: test
+    ids: data/splits/olympiad_heldout.json
+  countdown_heldout: # Countdown 200 x 3 numbers + 200 x 4 numbers, solvable, target != 24 (400)
+    kind: countdown
+    split: test
+    ids: data/splits/countdown_heldout.json
   # --- Test sets, run early as an exploratory pre-freeze benchmark (2026-11-08, logged as SEEN in
   # notes/week_checkpoints.md; no tuning on these results). ---
   math500:

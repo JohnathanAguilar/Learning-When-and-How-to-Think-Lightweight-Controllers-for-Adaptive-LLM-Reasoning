@@ -34,3 +34,23 @@ def load_math500(name: str = MATH_500, cache_dir: str = "data/raw") -> list[Prob
                     gold=row["answer"].strip(), gold_solution=row["solution"],
                     meta={"level": int(row["level"]), "subject": row["subject"]})
             for row in ds]
+
+
+def load_math_test_heldout(name: str = MATH_TRAIN, cache_dir: str = "data/raw") -> list[Problem]:
+    """MATH test (lighteval mirror, 5,000) minus every MATH-500 problem (matched on normalized problem text).
+    Source of the fresh held-out test set for the RL controller (MATH-500 itself was run pre-freeze: SEEN)."""
+    from datasets import load_dataset
+
+    from egpc.data.leakage import text_key
+
+    m500 = {text_key(p.question) for p in load_math500(cache_dir=cache_dir)}
+    ds = load_dataset(name, split="test", cache_dir=str(ROOT / cache_dir))
+    out = []
+    for i, row in enumerate(ds):
+        gold = _last_boxed(row["solution"])
+        level = row["level"].replace("Level ", "")
+        if gold is None or not level.isdigit() or text_key(row["problem"]) in m500:
+            continue
+        out.append(Problem(id=f"mathtest_{i:04d}", question=row["problem"], gold=gold.strip(),
+                           gold_solution=row["solution"], meta={"level": int(level), "subject": row["type"]}))
+    return out

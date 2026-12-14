@@ -14,7 +14,9 @@ from typing import Iterable
 from egpc.data.gsm8k import Problem
 
 # base.yaml dataset keys whose manifests are protected (dev = tuning data, the rest = test data).
-PROTECTED_KEYS = ("math", "math_dev2", "gpqa_dev", "game24_dev", "math500", "aime2024", "game24", "gpqa")
+PROTECTED_KEYS = ("math", "math_dev2", "gpqa_dev", "game24_dev", "math500", "aime2024", "game24", "gpqa",
+                  "math_heldout", "game24_heldout",   # + the fresh RL held-out tests (2026-11-27)
+                  "math_heldout_1000", "compmath_heldout", "olympiad_heldout", "countdown_heldout")  # 2026-11-29
 
 
 def normalize_question(q: str) -> str:

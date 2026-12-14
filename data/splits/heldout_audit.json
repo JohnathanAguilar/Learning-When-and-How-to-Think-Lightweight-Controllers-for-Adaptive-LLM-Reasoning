@@ -1,0 +1,1877 @@
+{
+ "created": "2026-11-29",
+ "seed": 20261129,
+ "jaccard_threshold": 0.5,
+ "sources": {
+  "compmath": {
+   "aime2025": "MathArena/aime_2025@c94da77eb22bbd6439e62a323bec18493a421302",
+   "aime2026": "MathArena/aime_2026@d61f486805306e6e6b5913504c07763a99e1b112",
+   "hmmt2025feb": "MathArena/hmmt_feb_2025@6fdc4277120810ff75aa22d2d5489b91f7a262a1",
+   "hmmt2026feb": "MathArena/hmmt_feb_2026@589a53fe152febc0f4f99f3e561007bf8da8e664",
+   "amc2023": "math-ai/amc23@80815d37005feb82cd7f8fbc6901d5d3eff43057"
+  },
+  "olympiad": "Hothan/OlympiadBench/OE_TO_maths_en_COMP@91184b52131e7fc9455fef848035173aea8cc01a",
+  "countdown": "Jiayi-Pan/Countdown-Tasks-3to4@408f70d177020686d34a56bba5952feb45aaaee4",
+  "math": "DigitalLearningGmbH/MATH-lighteval (test) minus MATH-500"
+ },
+ "splits": {
+  "math_heldout_1000": {
+   "n_old": 500,
+   "n_new": 500,
+   "pool_after_screen": 3691,
+   "near_dup_removed_from_pool": [
+    {
+     "id": "mathtest_0016",
+     "match": "mathtrain_1157",
+     "jaccard": 0.905
+    },
+    {
+     "id": "mathtest_0023",
+     "match": "mathtrain_0575",
+     "jaccard": 0.588
+    },
+    {
+     "id": "mathtest_0026",
+     "match": "mathtrain_0029",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_0038",
+     "match": "mathtrain_0291",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_0040",
+     "match": "mathtrain_0451",
+     "jaccard": 0.618
+    },
+    {
+     "id": "mathtest_0060",
+     "match": "mathtrain_1343",
+     "jaccard": 0.714
+    },
+    {
+     "id": "mathtest_0069",
+     "match": "mathtrain_1407",
+     "jaccard": 0.571
+    },
+    {
+     "id": "mathtest_0080",
+     "match": "math500:test/algebra/2570",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_0106",
+     "match": "mathtrain_0051",
+     "jaccard": 0.535
+    },
+    {
+     "id": "mathtest_0130",
+     "match": "mathtrain_1240",
+     "jaccard": 0.577
+    },
+    {
+     "id": "mathtest_0156",
+     "match": "mathtrain_1393",
+     "jaccard": 0.567
+    },
+    {
+     "id": "mathtest_0172",
+     "match": "mathtrain_1700",
+     "jaccard": 0.524
+    },
+    {
+     "id": "mathtest_0178",
+     "match": "mathtrain_1720",
+     "jaccard": 0.606
+    },
+    {
+     "id": "mathtest_0180",
+     "match": "mathtrain_0116",
+     "jaccard": 0.622
+    },
+    {
+     "id": "mathtest_0213",
+     "match": "mathtrain_0552",
+     "jaccard": 0.879
+    },
+    {
+     "id": "mathtest_0233",
+     "match": "mathtrain_0173",
+     "jaccard": 0.714
+    },
+    {
+     "id": "mathtest_0257",
+     "match": "mathtrain_0923",
+     "jaccard": 0.574
+    },
+    {
+     "id": "mathtest_0267",
+     "match": "mathtrain_0087",
+     "jaccard": 0.552
+    },
+    {
+     "id": "mathtest_0273",
+     "match": "mathtrain_0146",
+     "jaccard": 0.552
+    },
+    {
+     "id": "mathtest_0282",
+     "match": "mathtrain_1710",
+     "jaccard": 0.789
+    },
+    {
+     "id": "mathtest_0284",
+     "match": "mathtrain_0408",
+     "jaccard": 0.545
+    },
+    {
+     "id": "mathtest_0308",
+     "match": "mathtrain_3530",
+     "jaccard": 0.611
+    },
+    {
+     "id": "mathtest_0311",
+     "match": "mathtrain_1598",
+     "jaccard": 0.85
+    },
+    {
+     "id": "mathtest_0314",
+     "match": "mathtrain_0840",
+     "jaccard": 0.548
+    },
+    {
+     "id": "mathtest_0337",
+     "match": "mathtrain_1023",
+     "jaccard": 0.589
+    },
+    {
+     "id": "mathtest_0360",
+     "match": "mathtrain_0489",
+     "jaccard": 0.583
+    },
+    {
+     "id": "mathtest_0364",
+     "match": "mathtrain_0143",
+     "jaccard": 0.742
+    },
+    {
+     "id": "mathtest_0368",
+     "match": "mathtrain_1459",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_0375",
+     "match": "mathtrain_0413",
+     "jaccard": 0.666
+    },
+    {
+     "id": "mathtest_0378",
+     "match": "mathtrain_1061",
+     "jaccard": 0.606
+    },
+    {
+     "id": "mathtest_0380",
+     "match": "mathtrain_0509",
+     "jaccard": 0.6
+    },
+    {
+     "id": "mathtest_0445",
+     "match": "mathtrain_0818",
+     "jaccard": 0.561
+    },
+    {
+     "id": "mathtest_0455",
+     "match": "mathtrain_0467",
+     "jaccard": 0.636
+    },
+    {
+     "id": "mathtest_0467",
+     "match": "mathtrain_1572",
+     "jaccard": 0.609
+    },
+    {
+     "id": "mathtest_0469",
+     "match": "mathtrain_0484",
+     "jaccard": 0.858
+    },
+    {
+     "id": "mathtest_0480",
+     "match": "mathtrain_1453",
+     "jaccard": 0.533
+    },
+    {
+     "id": "mathtest_0482",
+     "match": "mathtrain_1199",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_0499",
+     "match": "mathtrain_0664",
+     "jaccard": 0.526
+    },
+    {
+     "id": "mathtest_0538",
+     "match": "math500:test/algebra/351",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_0549",
+     "match": "mathtrain_1545",
+     "jaccard": 0.847
+    },
+    {
+     "id": "mathtest_0595",
+     "match": "mathtrain_0629",
+     "jaccard": 0.684
+    },
+    {
+     "id": "mathtest_0603",
+     "match": "mathtrain_0678",
+     "jaccard": 0.522
+    },
+    {
+     "id": "mathtest_0652",
+     "match": "math500:test/intermediate_algebra/1566",
+     "jaccard": 0.717
+    },
+    {
+     "id": "mathtest_0656",
+     "match": "math500:test/algebra/187",
+     "jaccard": 0.588
+    },
+    {
+     "id": "mathtest_0658",
+     "match": "mathtrain_1470",
+     "jaccard": 0.531
+    },
+    {
+     "id": "mathtest_0661",
+     "match": "mathtrain_0035",
+     "jaccard": 0.565
+    },
+    {
+     "id": "mathtest_0669",
+     "match": "mathtrain_1096",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_0680",
+     "match": "mathtrain_1623",
+     "jaccard": 0.559
+    },
+    {
+     "id": "mathtest_0685",
+     "match": "mathtrain_0891",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_0711",
+     "match": "mathtrain_1712",
+     "jaccard": 0.636
+    },
+    {
+     "id": "mathtest_0712",
+     "match": "mathtrain_0709",
+     "jaccard": 0.641
+    },
+    {
+     "id": "mathtest_0719",
+     "match": "mathtrain_0048",
+     "jaccard": 0.553
+    },
+    {
+     "id": "mathtest_0723",
+     "match": "mathtrain_0400",
+     "jaccard": 0.608
+    },
+    {
+     "id": "mathtest_0724",
+     "match": "mathtrain_0200",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_0726",
+     "match": "mathtrain_1696",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_0730",
+     "match": "mathtrain_1354",
+     "jaccard": 0.714
+    },
+    {
+     "id": "mathtest_0733",
+     "match": "mathtrain_1397",
+     "jaccard": 0.737
+    },
+    {
+     "id": "mathtest_0781",
+     "match": "mathtrain_6065",
+     "jaccard": 0.532
+    },
+    {
+     "id": "mathtest_0812",
+     "match": "mathtrain_1415",
+     "jaccard": 0.636
+    },
+    {
+     "id": "mathtest_0819",
+     "match": "mathtrain_1210",
+     "jaccard": 0.528
+    },
+    {
+     "id": "mathtest_0826",
+     "match": "mathtrain_1688",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_0841",
+     "match": "mathtrain_0291",
+     "jaccard": 0.885
+    },
+    {
+     "id": "mathtest_0857",
+     "match": "mathtrain_1633",
+     "jaccard": 0.571
+    },
+    {
+     "id": "mathtest_0883",
+     "match": "mathtrain_0876",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_0889",
+     "match": "mathtrain_1274",
+     "jaccard": 0.8
+    },
+    {
+     "id": "mathtest_0892",
+     "match": "mathtrain_1276",
+     "jaccard": 0.565
+    },
+    {
+     "id": "mathtest_0898",
+     "match": "mathtrain_1151",
+     "jaccard": 0.682
+    },
+    {
+     "id": "mathtest_0902",
+     "match": "mathtrain_0937",
+     "jaccard": 0.556
+    },
+    {
+     "id": "mathtest_0907",
+     "match": "mathtrain_0349",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_0934",
+     "match": "mathtrain_0010",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_0958",
+     "match": "mathtrain_0051",
+     "jaccard": 0.627
+    },
+    {
+     "id": "mathtest_0969",
+     "match": "mathtrain_1703",
+     "jaccard": 0.844
+    },
+    {
+     "id": "mathtest_0970",
+     "match": "math500:test/algebra/1282",
+     "jaccard": 0.6
+    },
+    {
+     "id": "mathtest_0973",
+     "match": "mathtrain_6361",
+     "jaccard": 0.531
+    },
+    {
+     "id": "mathtest_1038",
+     "match": "mathtrain_1414",
+     "jaccard": 1.0
+    },
+    {
+     "id": "mathtest_1040",
+     "match": "mathtrain_0192",
+     "jaccard": 0.523
+    },
+    {
+     "id": "mathtest_1041",
+     "match": "mathtrain_1433",
+     "jaccard": 0.692
+    },
+    {
+     "id": "mathtest_1060",
+     "match": "mathtrain_1681",
+     "jaccard": 0.525
+    },
+    {
+     "id": "mathtest_1062",
+     "match": "mathtrain_1704",
+     "jaccard": 0.684
+    },
+    {
+     "id": "mathtest_1066",
+     "match": "mathtrain_0143",
+     "jaccard": 0.742
+    },
+    {
+     "id": "mathtest_1072",
+     "match": "mathtrain_0440",
+     "jaccard": 0.56
+    },
+    {
+     "id": "mathtest_1080",
+     "match": "mathtrain_0018",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_1086",
+     "match": "mathtrain_3473",
+     "jaccard": 0.656
+    },
+    {
+     "id": "mathtest_1094",
+     "match": "mathtrain_5259",
+     "jaccard": 0.628
+    },
+    {
+     "id": "mathtest_1101",
+     "match": "mathtrain_1107",
+     "jaccard": 0.658
+    },
+    {
+     "id": "mathtest_1105",
+     "match": "math500:test/algebra/2023",
+     "jaccard": 0.581
+    },
+    {
+     "id": "mathtest_1112",
+     "match": "mathtrain_0462",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_1114",
+     "match": "mathtrain_0288",
+     "jaccard": 0.759
+    },
+    {
+     "id": "mathtest_1118",
+     "match": "mathtrain_4399",
+     "jaccard": 0.587
+    },
+    {
+     "id": "mathtest_1129",
+     "match": "mathtrain_1483",
+     "jaccard": 0.586
+    },
+    {
+     "id": "mathtest_1186",
+     "match": "mathtrain_1242",
+     "jaccard": 0.556
+    },
+    {
+     "id": "mathtest_1189",
+     "match": "mathtrain_1911",
+     "jaccard": 0.524
+    },
+    {
+     "id": "mathtest_1224",
+     "match": "mathtrain_0804",
+     "jaccard": 0.571
+    },
+    {
+     "id": "mathtest_1234",
+     "match": "mathtrain_2066",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_1255",
+     "match": "mathtrain_2066",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_1286",
+     "match": "mathtrain_1884",
+     "jaccard": 0.658
+    },
+    {
+     "id": "mathtest_1291",
+     "match": "mathtrain_1960",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_1306",
+     "match": "mathtrain_2207",
+     "jaccard": 0.905
+    },
+    {
+     "id": "mathtest_1314",
+     "match": "mathtrain_1889",
+     "jaccard": 0.538
+    },
+    {
+     "id": "mathtest_1338",
+     "match": "mathtrain_1764",
+     "jaccard": 0.613
+    },
+    {
+     "id": "mathtest_1344",
+     "match": "mathtrain_2405",
+     "jaccard": 0.714
+    },
+    {
+     "id": "mathtest_1376",
+     "match": "mathtrain_1878",
+     "jaccard": 0.537
+    },
+    {
+     "id": "mathtest_1382",
+     "match": "mathtrain_1955",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_1385",
+     "match": "mathtrain_2066",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_1391",
+     "match": "mathtrain_1839",
+     "jaccard": 0.677
+    },
+    {
+     "id": "mathtest_1414",
+     "match": "mathtrain_2068",
+     "jaccard": 0.739
+    },
+    {
+     "id": "mathtest_1421",
+     "match": "math500:test/counting_and_probability/1014",
+     "jaccard": 0.542
+    },
+    {
+     "id": "mathtest_1455",
+     "match": "mathtrain_2066",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_1462",
+     "match": "mathtrain_2066",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_1474",
+     "match": "mathtrain_2066",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_1483",
+     "match": "mathtrain_2376",
+     "jaccard": 0.651
+    },
+    {
+     "id": "mathtest_1509",
+     "match": "mathtrain_2382",
+     "jaccard": 0.707
+    },
+    {
+     "id": "mathtest_1520",
+     "match": "mathtrain_2066",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_1528",
+     "match": "mathtrain_5813",
+     "jaccard": 0.721
+    },
+    {
+     "id": "mathtest_1542",
+     "match": "mathtrain_2015",
+     "jaccard": 0.742
+    },
+    {
+     "id": "mathtest_1560",
+     "match": "mathtrain_1992",
+     "jaccard": 0.66
+    },
+    {
+     "id": "mathtest_1566",
+     "match": "mathtrain_2066",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_1596",
+     "match": "mathtrain_2304",
+     "jaccard": 0.511
+    },
+    {
+     "id": "mathtest_1599",
+     "match": "mathtrain_2460",
+     "jaccard": 0.739
+    },
+    {
+     "id": "mathtest_1640",
+     "match": "mathtrain_6663",
+     "jaccard": 0.864
+    },
+    {
+     "id": "mathtest_1647",
+     "match": "mathtrain_2066",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_1653",
+     "match": "mathtrain_2462",
+     "jaccard": 0.577
+    },
+    {
+     "id": "mathtest_1672",
+     "match": "mathtrain_2575",
+     "jaccard": 0.912
+    },
+    {
+     "id": "mathtest_1684",
+     "match": "mathtrain_2818",
+     "jaccard": 0.571
+    },
+    {
+     "id": "mathtest_1708",
+     "match": "mathtrain_2896",
+     "jaccard": 0.739
+    },
+    {
+     "id": "mathtest_1733",
+     "match": "mathtrain_3170",
+     "jaccard": 0.631
+    },
+    {
+     "id": "mathtest_1737",
+     "match": "mathtrain_2639",
+     "jaccard": 0.6
+    },
+    {
+     "id": "mathtest_1745",
+     "match": "mathtrain_3169",
+     "jaccard": 0.727
+    },
+    {
+     "id": "mathtest_1750",
+     "match": "mathtrain_2753",
+     "jaccard": 0.645
+    },
+    {
+     "id": "mathtest_1849",
+     "match": "mathtrain_1572",
+     "jaccard": 0.644
+    },
+    {
+     "id": "mathtest_1852",
+     "match": "mathtrain_2555",
+     "jaccard": 0.516
+    },
+    {
+     "id": "mathtest_1885",
+     "match": "mathtrain_3284",
+     "jaccard": 0.889
+    },
+    {
+     "id": "mathtest_1921",
+     "match": "mathtrain_3000",
+     "jaccard": 0.772
+    },
+    {
+     "id": "mathtest_1946",
+     "match": "mathtrain_2663",
+     "jaccard": 0.767
+    },
+    {
+     "id": "mathtest_1976",
+     "match": "mathtrain_2752",
+     "jaccard": 0.7
+    },
+    {
+     "id": "mathtest_1994",
+     "match": "mathtrain_3326",
+     "jaccard": 0.615
+    },
+    {
+     "id": "mathtest_2022",
+     "match": "math500:test/geometry/172",
+     "jaccard": 0.804
+    },
+    {
+     "id": "mathtest_2029",
+     "match": "mathtrain_2896",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_2037",
+     "match": "mathtrain_2912",
+     "jaccard": 0.81
+    },
+    {
+     "id": "mathtest_2045",
+     "match": "mathtrain_2555",
+     "jaccard": 0.576
+    },
+    {
+     "id": "mathtest_2076",
+     "match": "mathtrain_2600",
+     "jaccard": 0.579
+    },
+    {
+     "id": "mathtest_2087",
+     "match": "mathtrain_2684",
+     "jaccard": 0.913
+    },
+    {
+     "id": "mathtest_2105",
+     "match": "mathtrain_2526",
+     "jaccard": 0.686
+    },
+    {
+     "id": "mathtest_2121",
+     "match": "mathtrain_3152",
+     "jaccard": 1.0
+    },
+    {
+     "id": "mathtest_2126",
+     "match": "mathtrain_3326",
+     "jaccard": 0.607
+    },
+    {
+     "id": "mathtest_2128",
+     "match": "mathtrain_6353",
+     "jaccard": 0.886
+    },
+    {
+     "id": "mathtest_2141",
+     "match": "mathtrain_4456",
+     "jaccard": 0.833
+    },
+    {
+     "id": "mathtest_2166",
+     "match": "mathtrain_4528",
+     "jaccard": 0.684
+    },
+    {
+     "id": "mathtest_2172",
+     "match": "mathtrain_4365",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_2181",
+     "match": "mathtrain_4184",
+     "jaccard": 0.581
+    },
+    {
+     "id": "mathtest_2205",
+     "match": "math500:test/intermediate_algebra/1422",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_2212",
+     "match": "mathtrain_3614",
+     "jaccard": 0.583
+    },
+    {
+     "id": "mathtest_2216",
+     "match": "mathtrain_3728",
+     "jaccard": 0.615
+    },
+    {
+     "id": "mathtest_2249",
+     "match": "mathtrain_3973",
+     "jaccard": 0.545
+    },
+    {
+     "id": "mathtest_2284",
+     "match": "mathtrain_4280",
+     "jaccard": 0.6
+    },
+    {
+     "id": "mathtest_2300",
+     "match": "mathtrain_3449",
+     "jaccard": 0.688
+    },
+    {
+     "id": "mathtest_2314",
+     "match": "mathtrain_3579",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_2339",
+     "match": "mathtrain_3846",
+     "jaccard": 1.0
+    },
+    {
+     "id": "mathtest_2343",
+     "match": "mathtrain_4600",
+     "jaccard": 0.515
+    },
+    {
+     "id": "mathtest_2400",
+     "match": "mathtrain_4137",
+     "jaccard": 0.538
+    },
+    {
+     "id": "mathtest_2432",
+     "match": "mathtrain_3946",
+     "jaccard": 1.0
+    },
+    {
+     "id": "mathtest_2436",
+     "match": "mathtrain_2841",
+     "jaccard": 0.875
+    },
+    {
+     "id": "mathtest_2438",
+     "match": "math500:test/intermediate_algebra/1422",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_2462",
+     "match": "mathtrain_3754",
+     "jaccard": 0.697
+    },
+    {
+     "id": "mathtest_2465",
+     "match": "mathtrain_4458",
+     "jaccard": 0.529
+    },
+    {
+     "id": "mathtest_2466",
+     "match": "mathtrain_3797",
+     "jaccard": 0.545
+    },
+    {
+     "id": "mathtest_2561",
+     "match": "mathtrain_3957",
+     "jaccard": 0.803
+    },
+    {
+     "id": "mathtest_2567",
+     "match": "mathtrain_4088",
+     "jaccard": 0.862
+    },
+    {
+     "id": "mathtest_2575",
+     "match": "mathtrain_4066",
+     "jaccard": 0.543
+    },
+    {
+     "id": "mathtest_2577",
+     "match": "mathtrain_3431",
+     "jaccard": 0.542
+    },
+    {
+     "id": "mathtest_2592",
+     "match": "mathtrain_3824",
+     "jaccard": 0.589
+    },
+    {
+     "id": "mathtest_2614",
+     "match": "mathtrain_3638",
+     "jaccard": 0.548
+    },
+    {
+     "id": "mathtest_2615",
+     "match": "mathtrain_3829",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_2638",
+     "match": "mathtrain_3648",
+     "jaccard": 1.0
+    },
+    {
+     "id": "mathtest_2641",
+     "match": "math500:test/intermediate_algebra/102",
+     "jaccard": 0.806
+    },
+    {
+     "id": "mathtest_2672",
+     "match": "mathtrain_4528",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_2679",
+     "match": "mathtrain_4281",
+     "jaccard": 0.577
+    },
+    {
+     "id": "mathtest_2680",
+     "match": "olympiad_2918",
+     "jaccard": 0.761
+    },
+    {
+     "id": "mathtest_2687",
+     "match": "math500:test/algebra/975",
+     "jaccard": 0.556
+    },
+    {
+     "id": "mathtest_2737",
+     "match": "math500:test/intermediate_algebra/860",
+     "jaccard": 0.645
+    },
+    {
+     "id": "mathtest_2751",
+     "match": "mathtrain_3845",
+     "jaccard": 0.581
+    },
+    {
+     "id": "mathtest_2754",
+     "match": "mathtrain_4187",
+     "jaccard": 0.63
+    },
+    {
+     "id": "mathtest_2789",
+     "match": "mathtrain_4150",
+     "jaccard": 0.558
+    },
+    {
+     "id": "mathtest_2811",
+     "match": "mathtrain_3809",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_2824",
+     "match": "mathtrain_4494",
+     "jaccard": 0.636
+    },
+    {
+     "id": "mathtest_2831",
+     "match": "mathtrain_4194",
+     "jaccard": 0.548
+    },
+    {
+     "id": "mathtest_2844",
+     "match": "mathtrain_3945",
+     "jaccard": 0.76
+    },
+    {
+     "id": "mathtest_2853",
+     "match": "mathtrain_4081",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_2877",
+     "match": "mathtrain_3644",
+     "jaccard": 0.567
+    },
+    {
+     "id": "mathtest_2882",
+     "match": "mathtrain_4280",
+     "jaccard": 0.628
+    },
+    {
+     "id": "mathtest_2886",
+     "match": "mathtrain_3814",
+     "jaccard": 0.52
+    },
+    {
+     "id": "mathtest_2890",
+     "match": "mathtrain_3599",
+     "jaccard": 0.793
+    },
+    {
+     "id": "mathtest_2891",
+     "match": "mathtrain_3752",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_2902",
+     "match": "mathtrain_4280",
+     "jaccard": 0.659
+    },
+    {
+     "id": "mathtest_2911",
+     "match": "mathtrain_4161",
+     "jaccard": 0.588
+    },
+    {
+     "id": "mathtest_2923",
+     "match": "mathtrain_1571",
+     "jaccard": 0.647
+    },
+    {
+     "id": "mathtest_2926",
+     "match": "mathtrain_4505",
+     "jaccard": 0.528
+    },
+    {
+     "id": "mathtest_2930",
+     "match": "mathtrain_4666",
+     "jaccard": 0.658
+    },
+    {
+     "id": "mathtest_2953",
+     "match": "math500:test/intermediate_algebra/128",
+     "jaccard": 0.588
+    },
+    {
+     "id": "mathtest_3021",
+     "match": "mathtrain_3449",
+     "jaccard": 0.66
+    },
+    {
+     "id": "mathtest_3023",
+     "match": "mathtrain_0750",
+     "jaccard": 1.0
+    },
+    {
+     "id": "mathtest_3038",
+     "match": "mathtrain_3407",
+     "jaccard": 0.594
+    },
+    {
+     "id": "mathtest_3071",
+     "match": "mathtrain_4915",
+     "jaccard": 0.625
+    },
+    {
+     "id": "mathtest_3074",
+     "match": "math500:test/number_theory/753",
+     "jaccard": 0.6
+    },
+    {
+     "id": "mathtest_3117",
+     "match": "mathtrain_5180",
+     "jaccard": 0.522
+    },
+    {
+     "id": "mathtest_3166",
+     "match": "mathtrain_5523",
+     "jaccard": 0.612
+    },
+    {
+     "id": "mathtest_3205",
+     "match": "mathtrain_4846",
+     "jaccard": 0.65
+    },
+    {
+     "id": "mathtest_3270",
+     "match": "mathtrain_4853",
+     "jaccard": 0.588
+    },
+    {
+     "id": "mathtest_3304",
+     "match": "mathtrain_4853",
+     "jaccard": 0.556
+    },
+    {
+     "id": "mathtest_3306",
+     "match": "mathtrain_4783",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_3388",
+     "match": "mathtrain_4742",
+     "jaccard": 0.571
+    },
+    {
+     "id": "mathtest_3451",
+     "match": "mathtrain_5420",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_3454",
+     "match": "math500:test/number_theory/255",
+     "jaccard": 0.762
+    },
+    {
+     "id": "mathtest_3468",
+     "match": "mathtrain_4902",
+     "jaccard": 0.903
+    },
+    {
+     "id": "mathtest_3522",
+     "match": "mathtrain_1838",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_3538",
+     "match": "mathtrain_4992",
+     "jaccard": 0.636
+    },
+    {
+     "id": "mathtest_3578",
+     "match": "math500:test/number_theory/255",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_3623",
+     "match": "mathtrain_6516",
+     "jaccard": 0.88
+    },
+    {
+     "id": "mathtest_3632",
+     "match": "mathtrain_6338",
+     "jaccard": 0.58
+    },
+    {
+     "id": "mathtest_3633",
+     "match": "math500:test/prealgebra/1742",
+     "jaccard": 0.516
+    },
+    {
+     "id": "mathtest_3666",
+     "match": "mathtrain_6301",
+     "jaccard": 0.816
+    },
+    {
+     "id": "mathtest_3707",
+     "match": "mathtrain_6289",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_3745",
+     "match": "mathtrain_5043",
+     "jaccard": 0.571
+    },
+    {
+     "id": "mathtest_3758",
+     "match": "mathtrain_6391",
+     "jaccard": 0.789
+    },
+    {
+     "id": "mathtest_3761",
+     "match": "mathtrain_6271",
+     "jaccard": 0.632
+    },
+    {
+     "id": "mathtest_3800",
+     "match": "mathtrain_6708",
+     "jaccard": 0.724
+    },
+    {
+     "id": "mathtest_3853",
+     "match": "mathtrain_6319",
+     "jaccard": 0.571
+    },
+    {
+     "id": "mathtest_3897",
+     "match": "mathtrain_5748",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_4009",
+     "match": "mathtrain_5695",
+     "jaccard": 0.647
+    },
+    {
+     "id": "mathtest_4012",
+     "match": "mathtrain_5558",
+     "jaccard": 0.883
+    },
+    {
+     "id": "mathtest_4061",
+     "match": "mathtrain_6179",
+     "jaccard": 0.545
+    },
+    {
+     "id": "mathtest_4079",
+     "match": "mathtrain_6687",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_4096",
+     "match": "mathtrain_6347",
+     "jaccard": 0.567
+    },
+    {
+     "id": "mathtest_4103",
+     "match": "mathtrain_6311",
+     "jaccard": 0.846
+    },
+    {
+     "id": "mathtest_4129",
+     "match": "mathtrain_6338",
+     "jaccard": 0.549
+    },
+    {
+     "id": "mathtest_4139",
+     "match": "mathtrain_6667",
+     "jaccard": 0.541
+    },
+    {
+     "id": "mathtest_4146",
+     "match": "mathtrain_6338",
+     "jaccard": 0.85
+    },
+    {
+     "id": "mathtest_4215",
+     "match": "mathtrain_6235",
+     "jaccard": 0.788
+    },
+    {
+     "id": "mathtest_4249",
+     "match": "math500:test/prealgebra/1640",
+     "jaccard": 0.583
+    },
+    {
+     "id": "mathtest_4271",
+     "match": "mathtrain_6082",
+     "jaccard": 0.6
+    },
+    {
+     "id": "mathtest_4285",
+     "match": "mathtrain_6121",
+     "jaccard": 0.848
+    },
+    {
+     "id": "mathtest_4312",
+     "match": "mathtrain_6726",
+     "jaccard": 0.63
+    },
+    {
+     "id": "mathtest_4317",
+     "match": "mathtrain_5719",
+     "jaccard": 0.617
+    },
+    {
+     "id": "mathtest_4320",
+     "match": "mathtrain_5721",
+     "jaccard": 0.562
+    },
+    {
+     "id": "mathtest_4335",
+     "match": "mathtrain_5792",
+     "jaccard": 0.636
+    },
+    {
+     "id": "mathtest_4370",
+     "match": "mathtrain_2278",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_4387",
+     "match": "mathtrain_6319",
+     "jaccard": 0.571
+    },
+    {
+     "id": "mathtest_4393",
+     "match": "mathtrain_6107",
+     "jaccard": 0.571
+    },
+    {
+     "id": "mathtest_4418",
+     "match": "math500:test/number_theory/1201",
+     "jaccard": 0.588
+    },
+    {
+     "id": "mathtest_4429",
+     "match": "math500:test/prealgebra/1742",
+     "jaccard": 0.696
+    },
+    {
+     "id": "mathtest_4468",
+     "match": "mathtrain_7453",
+     "jaccard": 0.738
+    },
+    {
+     "id": "mathtest_4469",
+     "match": "mathtrain_7137",
+     "jaccard": 0.688
+    },
+    {
+     "id": "mathtest_4477",
+     "match": "mathtrain_7388",
+     "jaccard": 0.586
+    },
+    {
+     "id": "mathtest_4491",
+     "match": "mathtrain_6792",
+     "jaccard": 0.63
+    },
+    {
+     "id": "mathtest_4505",
+     "match": "mathtrain_7061",
+     "jaccard": 0.698
+    },
+    {
+     "id": "mathtest_4510",
+     "match": "mathtrain_7114",
+     "jaccard": 0.707
+    },
+    {
+     "id": "mathtest_4522",
+     "match": "mathtrain_7371",
+     "jaccard": 0.676
+    },
+    {
+     "id": "mathtest_4530",
+     "match": "math500:test/geometry/178",
+     "jaccard": 0.8
+    },
+    {
+     "id": "mathtest_4531",
+     "match": "mathtrain_7433",
+     "jaccard": 0.544
+    },
+    {
+     "id": "mathtest_4564",
+     "match": "mathtrain_6867",
+     "jaccard": 0.543
+    },
+    {
+     "id": "mathtest_4620",
+     "match": "mathtrain_7205",
+     "jaccard": 0.811
+    },
+    {
+     "id": "mathtest_4624",
+     "match": "math500:test/precalculus/625",
+     "jaccard": 0.64
+    },
+    {
+     "id": "mathtest_4628",
+     "match": "mathtrain_7032",
+     "jaccard": 0.739
+    },
+    {
+     "id": "mathtest_4640",
+     "match": "olympiad_2713",
+     "jaccard": 1.0
+    },
+    {
+     "id": "mathtest_4656",
+     "match": "mathtrain_2948",
+     "jaccard": 0.947
+    },
+    {
+     "id": "mathtest_4659",
+     "match": "mathtrain_2887",
+     "jaccard": 0.692
+    },
+    {
+     "id": "mathtest_4661",
+     "match": "mathtrain_7046",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_4665",
+     "match": "mathtrain_7114",
+     "jaccard": 0.795
+    },
+    {
+     "id": "mathtest_4667",
+     "match": "mathtrain_7444",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_4668",
+     "match": "mathtrain_7010",
+     "jaccard": 0.733
+    },
+    {
+     "id": "mathtest_4672",
+     "match": "mathtrain_7431",
+     "jaccard": 0.763
+    },
+    {
+     "id": "mathtest_4675",
+     "match": "mathtrain_7269",
+     "jaccard": 0.864
+    },
+    {
+     "id": "mathtest_4676",
+     "match": "mathtrain_7410",
+     "jaccard": 0.919
+    },
+    {
+     "id": "mathtest_4682",
+     "match": "mathtrain_7269",
+     "jaccard": 0.864
+    },
+    {
+     "id": "mathtest_4683",
+     "match": "mathtrain_6995",
+     "jaccard": 0.549
+    },
+    {
+     "id": "mathtest_4685",
+     "match": "mathtrain_7053",
+     "jaccard": 0.659
+    },
+    {
+     "id": "mathtest_4700",
+     "match": "mathtrain_6805",
+     "jaccard": 0.545
+    },
+    {
+     "id": "mathtest_4701",
+     "match": "mathtrain_7201",
+     "jaccard": 0.765
+    },
+    {
+     "id": "mathtest_4702",
+     "match": "mathtrain_7422",
+     "jaccard": 0.765
+    },
+    {
+     "id": "mathtest_4719",
+     "match": "mathtrain_7456",
+     "jaccard": 0.765
+    },
+    {
+     "id": "mathtest_4724",
+     "match": "mathtrain_7305",
+     "jaccard": 0.524
+    },
+    {
+     "id": "mathtest_4748",
+     "match": "mathtrain_7032",
+     "jaccard": 0.673
+    },
+    {
+     "id": "mathtest_4763",
+     "match": "mathtrain_6944",
+     "jaccard": 0.537
+    },
+    {
+     "id": "mathtest_4766",
+     "match": "mathtrain_6800",
+     "jaccard": 0.945
+    },
+    {
+     "id": "mathtest_4780",
+     "match": "mathtrain_7137",
+     "jaccard": 0.688
+    },
+    {
+     "id": "mathtest_4783",
+     "match": "mathtrain_7422",
+     "jaccard": 0.765
+    },
+    {
+     "id": "mathtest_4785",
+     "match": "mathtrain_7423",
+     "jaccard": 0.676
+    },
+    {
+     "id": "mathtest_4789",
+     "match": "mathtrain_7449",
+     "jaccard": 0.632
+    },
+    {
+     "id": "mathtest_4790",
+     "match": "mathtrain_6792",
+     "jaccard": 0.586
+    },
+    {
+     "id": "mathtest_4807",
+     "match": "mathtrain_7362",
+     "jaccard": 0.549
+    },
+    {
+     "id": "mathtest_4830",
+     "match": "mathtrain_7166",
+     "jaccard": 0.684
+    },
+    {
+     "id": "mathtest_4832",
+     "match": "mathtrain_7032",
+     "jaccard": 0.571
+    },
+    {
+     "id": "mathtest_4837",
+     "match": "mathtrain_7404",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_4847",
+     "match": "mathtrain_2985",
+     "jaccard": 0.69
+    },
+    {
+     "id": "mathtest_4854",
+     "match": "math500:test/precalculus/1105",
+     "jaccard": 0.583
+    },
+    {
+     "id": "mathtest_4865",
+     "match": "mathtrain_7208",
+     "jaccard": 0.7
+    },
+    {
+     "id": "mathtest_4883",
+     "match": "math500:test/precalculus/881",
+     "jaccard": 0.759
+    },
+    {
+     "id": "mathtest_4888",
+     "match": "math500:test/precalculus/659",
+     "jaccard": 0.554
+    },
+    {
+     "id": "mathtest_4891",
+     "match": "mathtrain_7118",
+     "jaccard": 0.556
+    },
+    {
+     "id": "mathtest_4895",
+     "match": "mathtrain_6992",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_4907",
+     "match": "mathtrain_7379",
+     "jaccard": 0.771
+    },
+    {
+     "id": "mathtest_4912",
+     "match": "mathtrain_7204",
+     "jaccard": 0.594
+    },
+    {
+     "id": "mathtest_4920",
+     "match": "mathtrain_7165",
+     "jaccard": 0.893
+    },
+    {
+     "id": "mathtest_4940",
+     "match": "mathtrain_7442",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_4962",
+     "match": "math500:test/precalculus/807",
+     "jaccard": 0.733
+    },
+    {
+     "id": "mathtest_4972",
+     "match": "mathtrain_7079",
+     "jaccard": 0.556
+    },
+    {
+     "id": "mathtest_4974",
+     "match": "mathtrain_6969",
+     "jaccard": 0.627
+    },
+    {
+     "id": "mathtest_4988",
+     "match": "mathtrain_7253",
+     "jaccard": 0.535
+    },
+    {
+     "id": "mathtest_4999",
+     "match": "mathtrain_7233",
+     "jaccard": 0.663
+    }
+   ],
+   "frozen_500_near_dup_flags_vs_math_train": [
+    {
+     "id": "mathtest_0043",
+     "match": "mathtrain_1397",
+     "jaccard": 0.737
+    },
+    {
+     "id": "mathtest_0079",
+     "match": "mathtrain_0648",
+     "jaccard": 0.561
+    },
+    {
+     "id": "mathtest_0119",
+     "match": "mathtrain_4555",
+     "jaccard": 0.75
+    },
+    {
+     "id": "mathtest_0239",
+     "match": "mathtrain_1583",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_0705",
+     "match": "mathtrain_1636",
+     "jaccard": 0.8
+    },
+    {
+     "id": "mathtest_0721",
+     "match": "mathtrain_0190",
+     "jaccard": 0.667
+    },
+    {
+     "id": "mathtest_0728",
+     "match": "mathtrain_1096",
+     "jaccard": 0.536
+    },
+    {
+     "id": "mathtest_0798",
+     "match": "mathtrain_1486",
+     "jaccard": 0.968
+    },
+    {
+     "id": "mathtest_0830",
+     "match": "mathtrain_1258",
+     "jaccard": 0.634
+    },
+    {
+     "id": "mathtest_0835",
+     "match": "mathtrain_1720",
+     "jaccard": 0.606
+    },
+    {
+     "id": "mathtest_0851",
+     "match": "mathtrain_0768",
+     "jaccard": 0.654
+    },
+    {
+     "id": "mathtest_0924",
+     "match": "mathtrain_1438",
+     "jaccard": 0.688
+    },
+    {
+     "id": "mathtest_1102",
+     "match": "mathtrain_0798",
+     "jaccard": 0.608
+    },
+    {
+     "id": "mathtest_1201",
+     "match": "mathtrain_2308",
+     "jaccard": 0.826
+    },
+    {
+     "id": "mathtest_1614",
+     "match": "mathtrain_2382",
+     "jaccard": 0.842
+    },
+    {
+     "id": "mathtest_1667",
+     "match": "math500:test/geometry/65",
+     "jaccard": 0.564
+    },
+    {
+     "id": "mathtest_1675",
+     "match": "mathtrain_3153",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_1835",
+     "match": "mathtrain_3324",
+     "jaccard": 0.817
+    },
+    {
+     "id": "mathtest_2002",
+     "match": "mathtrain_3234",
+     "jaccard": 0.5
+    },
+    {
+     "id": "mathtest_2055",
+     "match": "mathtrain_2856",
+     "jaccard": 0.544
+    },
+    {
+     "id": "mathtest_2157",
+     "match": "mathtrain_3648",
+     "jaccard": 1.0
+    },
+    {
+     "id": "mathtest_2366",
+     "match": "mathtrain_4507",
+     "jaccard": 0.613
+    },
+    {
+     "id": "mathtest_2511",
+     "match": "mathtrain_4600",
+     "jaccard": 0.714
+    },
+    {
+     "id": "mathtest_2540",
+     "match": "math500:test/intermediate_algebra/1300",
+     "jaccard": 0.649
+    },
+    {
+     "id": "mathtest_2610",
+     "match": "mathtrain_4378",
+     "jaccard": 0.537
+    },
+    {
+     "id": "mathtest_2736",
+     "match": "mathtrain_4638",
+     "jaccard": 0.596
+    },
+    {
+     "id": "mathtest_2750",
+     "match": "mathtrain_3621",
+     "jaccard": 0.647
+    },
+    {
+     "id": "mathtest_3005",
+     "match": "mathtrain_3630",
+     "jaccard": 0.65
+    },
+    {
+     "id": "mathtest_3357",
+     "match": "math500:test/number_theory/533",
+     "jaccard": 0.686
+    },
+    {
+     "id": "mathtest_3551",
+     "match": "mathtrain_5476",
+     "jaccard": 0.81
+    },
+    {
+     "id": "mathtest_3563",
+     "match": "mathtrain_5215",
+     "jaccard": 0.636
+    },
+    {
+     "id": "mathtest_3603",
+     "match": "mathtrain_5674",
+     "jaccard": 0.559
+    },
+    {
+     "id": "mathtest_3928",
+     "match": "mathtrain_6301",
+     "jaccard": 0.578
+    },
+    {
+     "id": "mathtest_3965",
+     "match": "mathtrain_5960",
+     "jaccard": 0.74
+    },
+    {
+     "id": "mathtest_4305",
+     "match": "mathtrain_6445",
+     "jaccard": 0.547
+    },
+    {
+     "id": "mathtest_4636",
+     "match": "mathtrain_7463",
+     "jaccard": 0.786
+    },
+    {
+     "id": "mathtest_4646",
+     "match": "mathtrain_7471",
+     "jaccard": 0.569
+    },
+    {
+     "id": "mathtest_4707",
+     "match": "mathtrain_6754",
+     "jaccard": 0.63
+    },
+    {
+     "id": "mathtest_4813",
+     "match": "mathtrain_7335",
+     "jaccard": 0.69
+    },
+    {
+     "id": "mathtest_4890",
+     "match": "mathtrain_6992",
+     "jaccard": 0.673
+    },
+    {
+     "id": "mathtest_4933",
+     "match": "math500:test/precalculus/541",
+     "jaccard": 0.68
+    },
+    {
+     "id": "mathtest_4985",
+     "match": "mathtrain_6769",
+     "jaccard": 0.697
+    }
+   ]
+  },
+  "compmath_heldout": {
+   "n_source": 163,
+   "gold_check_failed": [],
+   "near_dup_removed": [],
+   "by_contest": {
+    "aime2025": 30,
+    "aime2026": 30,
+    "hmmt2025feb": 30,
+    "hmmt2026feb": 33,
+    "amc2023": 40
+   }
+  },
+  "olympiad_heldout": {
+   "n_eligible": 573,
+   "gold_check_failed": [
+    "olympiad_1970"
+   ],
+   "near_dup_removed": [
+    {
+     "id": "olympiad_2607",
+     "match": "mathtrain_4009",
+     "jaccard": 0.778
+    },
+    {
+     "id": "olympiad_2644",
+     "match": "mathtrain_6864",
+     "jaccard": 0.667
+    },
+    {
+     "id": "olympiad_2713",
+     "match": "mathtest_4640",
+     "jaccard": 1.0
+    },
+    {
+     "id": "olympiad_2791",
+     "match": "mathtrain_4487",
+     "jaccard": 0.552
+    },
+    {
+     "id": "olympiad_2794",
+     "match": "mathtrain_7294",
+     "jaccard": 0.692
+    },
+    {
+     "id": "olympiad_2890",
+     "match": "mathtrain_3443",
+     "jaccard": 1.0
+    },
+    {
+     "id": "olympiad_2918",
+     "match": "mathtest_2680",
+     "jaccard": 0.761
+    }
+   ],
+   "answer_type_quotas": {
+    "Numerical": 437,
+    "Expression": 51,
+    "Tuple": 8,
+    "Interval": 4
+   }
+  },
+  "countdown_heldout": {
+   "by_size": {
+    "3": 200,
+    "4": 200
+   },
+   "skipped": {
+    "target_24": 3
+   }
+  }
+ },
+ "exact_disjoint_checked_against": [
+  "aime2024",
+  "compmath_heldout",
+  "countdown_heldout",
+  "game24",
+  "game24_dev",
+  "game24_heldout",
+  "game24_memory",
+  "game24_rl_cal",
+  "game24_rl_train",
+  "game24_rl_train_xl",
+  "gpqa",
+  "gpqa_dev",
+  "gpqa_memory",
+  "math",
+  "math500",
+  "math_dev2",
+  "math_heldout_1000",
+  "math_memory",
+  "math_rl_cal",
+  "math_rl_train",
+  "math_rl_train_xl",
+  "olympiad_heldout"
+ ]
+}

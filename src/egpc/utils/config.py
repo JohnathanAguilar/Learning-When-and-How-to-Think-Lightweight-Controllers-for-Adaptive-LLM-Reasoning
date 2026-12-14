@@ -28,6 +28,8 @@ def deep_merge(base: dict, override: dict) -> dict:
 
 
 FROZEN_ACTIONS = CONFIG_DIR / "actions_frozen.yaml"
+# `use_frozen_actions` values -> frozen file. `ckpt` = v2 + controller-chosen BACKTRACK/BRANCH checkpoints.
+FROZEN_VARIANTS = {True: FROZEN_ACTIONS, "v2": FROZEN_ACTIONS, "ckpt": CONFIG_DIR / "actions_frozen_ckpt.yaml"}
 
 
 def _conflicts(frozen: dict, method: dict, prefix: str = "") -> list[str]:
@@ -59,8 +61,11 @@ def load_config(method_path: str | Path) -> dict[str, Any]:
     """Return {"base": ..., "executor": ..., "method": ...} with method executor overrides applied.
     Methods with `use_frozen_actions: true` get configs/actions_frozen.yaml merged in (drift is an error)."""
     method = _load(Path(method_path))
-    if method.get("use_frozen_actions"):
-        method = apply_frozen_actions(method)
+    variant = method.get("use_frozen_actions")
+    if variant:
+        if variant not in FROZEN_VARIANTS:
+            raise ValueError(f"use_frozen_actions must be one of {list(FROZEN_VARIANTS)}, got {variant!r}")
+        method = apply_frozen_actions(method, FROZEN_VARIANTS[variant])
     base = _load(CONFIG_DIR / "base.yaml")
     executor = deep_merge(_load(CONFIG_DIR / "executor.yaml"), method.pop("executor", {}) or {})
     return {"base": base, "executor": executor, "method": method}

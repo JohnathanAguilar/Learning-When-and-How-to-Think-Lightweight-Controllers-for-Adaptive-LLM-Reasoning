@@ -1,0 +1,48 @@
+# Intervention training (CS269_GRPO_Intervention_Training_Plan.md, stage B). The frozen Phase 3 grid recipe (G=8, gated
+# reward, temperature 1.0) plus two knobs: reward.lam (smaller token penalty) and entropy_coef (loss bonus).
+# As written (lam 0.2, entropy_coef 0) it reproduces the Phase 3 grid recipe = E0; the runs override both with --set.
+recipe: intervention_v1
+controller:
+  model: Qwen/Qwen3-1.7B
+  lora: {r: 16, alpha: 32, dropout: 0.0}
+train_datasets: [math_rl_train, game24_rl_train]   # 800 + 300 = 1,100 IDs
+cal_datasets: [math_rl_cal, game24_rl_cal]         # 100 + 50
+G: 8
+questions_per_iter: 16
+dynamic_sampling: {enabled: false}
+iterations: 69                  # 69 x 16 = 1,104 draws = one pass over 1,100 (+4 into a reshuffled 2nd pass)
+temperature: 1.0
+lr: 1.0e-5
+weight_decay: 0.0
+epochs: 2
+minibatch: 16
+sort_by_length: true
+clip_eps: 0.2
+adv_std_floor: 0.1
+beta: 0.02
+entropy_coef: 0.0             # alpha of the masked entropy bonus; 0 = the Phase 3 loss
+max_grad_norm: 1.0
+rollout_concurrency: 128
+score_batch: 32
+save_every: 5
+eval_every: 5
+eval_at_start: true
+eval_at_end: true
+select_cost_cap: 2000           # predeclared: best = max cal domain-mean acc with tokens_mean <= cap (iter >= 1)
+seed: 1
+reward:
+  kind: gated
+  lam: 0.2
+  ref_budget: 2000
+wandb:
+  enabled: true
+  project: cs260-grpo-controller
+  entity: null
+  mode: online
+  group: intervention_v1
+  tags: [grpo, multi-turn, intervention_v1]
+  log_adapters: eval
+hf_upload:
+  enabled: false
+  namespace: null               # the HF token's user
+  private: true

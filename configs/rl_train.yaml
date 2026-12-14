@@ -1,0 +1,33 @@
+# GRPO controller training (revised direction §4, §6). Starting values, not tuned optima.
+# Used by scripts/rl/train_grpo.py (--mode multi = M, --mode single = B6) and scripts/rl/train_linucb.py.
+controller:
+  model: Qwen/Qwen3-1.7B        # thinking disabled; Qwen3-0.6B is the efficiency alternative
+  lora: {r: 16, alpha: 32, dropout: 0.0}   # dropout 0 so rho == 1 exactly on the first epoch
+train_datasets: [math_rl_train, game24_rl_train]
+cal_datasets: [math_rl_cal, game24_rl_cal]
+G: 4                            # episodes per question (test 8 if feasible)
+questions_per_iter: 16
+iterations: 50
+temperature: 1.0                # controller sampling temperature (old/new log-probs use the same tau)
+lr: 1.0e-5
+weight_decay: 0.0
+epochs: 2                       # full-batch updates per iteration (epoch 0 on-policy, epoch 1 exercises the clip)
+minibatch: 8                    # decisions per forward/backward (gradient accumulated over the whole batch)
+clip_eps: 0.2
+adv_std_floor: 0.0             # 0 = doc formula; pilot suggests ~0.1 (see src/egpc/rl/grpo.py)
+beta: 0.02                      # exact KL to the initial policy (adapter disabled)
+max_grad_norm: 1.0
+rollout_concurrency: 32         # concurrent episodes against the vLLM executor
+score_batch: 16
+save_every: 5
+eval_every: 10                  # greedy eval on the calibration slice
+seed: 0
+max_start_decision: 5           # B6: start state = before the k-th path-0 decision, k ~ U{0..5}
+reward:
+  kind: linear                  # linear: 1[correct] - lam*C/B ; gated: penalty only when correct
+  lam: 0.2
+  ref_budget: 2000
+linucb:
+  alpha: 1.0
+  reg: 1.0
+  passes: 1

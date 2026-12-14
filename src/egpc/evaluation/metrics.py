@@ -82,6 +82,25 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
             "controller_choice_counts": dict(choices),
             "branch_rate": sum(1 for r in records if r.get("n_paths", 1) > 1) / n,
         })
+    if any(r.get("controller_calls") for r in records):        # learned / bandit controllers (local)
+        calls = sum(r.get("controller_calls", 0) for r in records)
+        choices = Counter()
+        for r in records:
+            choices.update(r.get("controller_choices", {}))
+        out.update({
+            "controller_calls_total": calls,
+            "controller_calls_mean": calls / n,
+            "controller_input_tokens_total": sum(r.get("controller_input_tokens", 0) for r in records),
+            "controller_input_tokens_per_call": sum(r.get("controller_input_tokens", 0) for r in records)
+            / max(1, calls),
+            "controller_latency_s_per_call": sum(r.get("controller_latency_s", 0.0) for r in records) / max(1, calls),
+            "controller_latency_share": round(sum(r.get("controller_latency_s", 0.0) for r in ok)
+                                              / max(1e-9, sum(r["latency_s"] for r in ok)), 4),
+            "controller_choice_counts": dict(choices),
+            "branch_rate": sum(1 for r in records if r.get("n_paths", 1) > 1) / n,
+            "backtrack_rate": sum(1 for r in records if r.get("backtracks")) / n,
+            "oracle_any_path_correct": sum(any(p.get("correct") for p in r.get("paths", [])) for r in records) / n,
+        })
     if any("level" in r for r in records):
         by = defaultdict(list)
         for r in records:

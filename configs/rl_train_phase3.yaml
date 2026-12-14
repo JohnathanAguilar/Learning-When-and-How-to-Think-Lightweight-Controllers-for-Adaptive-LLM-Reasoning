@@ -1,0 +1,52 @@
+# Phase III multi-turn GRPO (CS269_full_experiment_plan.md §5). Shared by the recipe pilots (E8-C17, §5.2) and
+# the 3x3 factorial (§5.1). Differences from rl_train_v2.yaml: the plan's fixed 1,100 training IDs (no xl pools),
+# dynamic sampling OFF (identical IDs, order and number of rollout groups in every cell), eval every 5th adapter
+# incl. iteration 0 (prompted init = B4 on calibration) and the final adapter, predeclared checkpoint selection
+# (trainer.select_best), optimizer state saved with the final adapter, HF upload of best + last.
+# Per-cell overrides on the CLI: --executor-model, --controller-model, --seed, --run-id.
+# G / reward / temperature below are the plan's §5.3 defaults; the frozen recipe after the pilots is recorded in
+# results/rl/pilots/freeze.json and passed to the grid with --set.
+recipe: phase3_default
+controller:
+  model: Qwen/Qwen3-1.7B
+  lora: {r: 16, alpha: 32, dropout: 0.0}
+train_datasets: [math_rl_train, game24_rl_train]   # 800 + 300 = 1,100 IDs
+cal_datasets: [math_rl_cal, game24_rl_cal]         # 100 + 50
+G: 8
+questions_per_iter: 16
+dynamic_sampling: {enabled: false}
+iterations: 69                  # 69 x 16 = 1,104 draws = one pass over 1,100 (+4 into a reshuffled 2nd pass)
+temperature: 1.0
+lr: 1.0e-5
+weight_decay: 0.0
+epochs: 2
+minibatch: 16
+sort_by_length: true
+clip_eps: 0.2
+adv_std_floor: 0.1
+beta: 0.02
+max_grad_norm: 1.0
+rollout_concurrency: 128
+score_batch: 32
+save_every: 5
+eval_every: 5
+eval_at_start: true
+eval_at_end: true
+select_cost_cap: 2000           # predeclared: best = max cal domain-mean acc with tokens_mean <= cap (iter >= 1)
+seed: 1
+reward:
+  kind: linear
+  lam: 0.2
+  ref_budget: 2000
+wandb:
+  enabled: true
+  project: cs260-grpo-controller
+  entity: null
+  mode: online
+  group: phase3_grid
+  tags: [grpo, multi-turn, phase3]
+  log_adapters: eval
+hf_upload:
+  enabled: true
+  namespace: null               # the HF token's user
+  private: true

@@ -30,6 +30,8 @@ async def run_stepwise(problem: Problem, client: Any, method_cfg: dict[str, Any]
         state = ReasoningState(problem_id=problem.id, question=problem.question,
                                header=render_header(build_user_content(problem.question, method_cfg)))
     budget = budget if budget is not None else Budget.from_cfg(method_cfg.get("budget"))
+    for a in method_cfg.get("ablate_actions") or ():       # evaluation-time action masking (A1/A2)
+        budget.enabled_actions = [x for x in budget.enabled_actions if x != a]
     actions_cfg = {**(method_cfg.get("actions") or {}), "answer_stem": getattr(grader, "answer_stem", None)}
     executor = StepExecutor(client, {**(method_cfg.get("stepwise") or {}), **actions_cfg})
     policy = policy or make_policy(method_cfg)
@@ -95,6 +97,9 @@ async def run_stepwise(problem: Problem, client: Any, method_cfg: dict[str, Any]
                            if "forced" in m],
         "soft_answers": [{k: m.get(k) for k in ("boxed", "tokens")} for m in answers if m.get("soft") is True
                          and "forced" not in m],
+        "controller_calls": totals["controller_calls"],
+        "controller_input_tokens": totals["controller_input_tokens"],
+        "controller_latency_s": totals["controller_latency_s"],
         "jev_calls": totals["jev_calls"],
         "jev_input_tokens": totals["jev_input_tokens"],
         "jev_cost_usd": totals["jev_cost_usd"],

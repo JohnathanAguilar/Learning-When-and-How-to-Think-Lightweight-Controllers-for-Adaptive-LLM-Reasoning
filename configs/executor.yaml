@@ -13,5 +13,5 @@ server:                       # used by scripts/serve_vllm.sh
   host: 127.0.0.1
   port: 8000
   max_model_len: 12288
-  gpu_memory_utilization: 0.90
+  gpu_memory_utilization: 0.55   # 0.90 before 2026-11-27; lowered so the RL controller trains on the same GPU (server-side only)
   reasoning_parser: qwen3
