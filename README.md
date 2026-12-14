@@ -1,4 +1,4 @@
-# Experience-Guided System One Control for Adaptive LLM Reasoning
+# Learning When and How to Think: Lightweight Controllers for Adaptive LLM Reasoning
 
 Course project for **UCLA CS 269 (COM SCI 269), Seminar: Current Topics in Artificial Intelligence**, taught by
 Kai-Wei Chang. The seminar covers research topics in natural language processing and machine learning.
