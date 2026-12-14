@@ -1,225 +1,166 @@
-# Experience-Guided System One Control for Adaptive Parallel LLM Reasoning
+# Experience-Guided System One Control for Adaptive LLM Reasoning
 
-## Quickstart: B0a (native sequential CoT)
+Course project for **UCLA CS 269 (COM SCI 269), Seminar: Current Topics in Artificial Intelligence**, taught by
+Kai-Wei Chang. The seminar covers research topics in natural language processing and machine learning.
 
-Qwen3-8B (AWQ) with thinking mode enabled reasons on its own; no external control.
+## Overview
+
+A language model often reasons better when something outside it decides *how* it should reason. In this project a
+frozen **executor** LLM (Qwen3-8B or Qwen3-14B, AWQ 4-bit, thinking off) solves a problem one step at a time. After
+every step a separate **controller** reads a compact view of the state and picks one action:
+
+| Action | Effect |
+|---|---|
+| **CONTINUE** | The executor writes the next step. |
+| **BRANCH** | Start a second, independent solution path from the current step. At most 2 paths per problem. |
+| **BACKTRACK** | Delete the last step and regenerate it with a new seed. At most once per path. |
+| **ANSWER** | Stop and write the final answer. |
+
+When two paths disagree, a fixed answer selector (one greedy executor call) picks the answer. Every controlled
+method shares the same frozen action rules and budgets: 6,144 executor tokens per problem, 4,096 per path, and 8
+decisions per path. The executor is never trained, so differences between methods come only from the controller's
+decisions.
+
+![Inference loop](figures/fig11_method_inference_diagram.png)
+
+The project asks three questions:
+
+1. **Experience:** does giving the controller retrieved past experience (question-level or state-level memory) help
+   it choose?
+2. **Adaptive control:** do step-level interventions beat static reasoning (chain-of-thought, or always running two
+   paths)?
+3. **Learned control:** can small open models (Qwen3-0.6B / 1.7B / 4B with LoRA) learn to be controllers through
+   **multi-turn GRPO**, with the reward `R = 1[correct] − λ·C/B`, where `C/B` is the share of the token budget used?
+   How do executor size and controller size interact?
+
+Controllers compared:
+
+- **Static baselines:** CoT, CONTINUE-only (the stepwise loop with no interventions), and fixed two paths (always
+  branch).
+- **Jev:** a hosted "System One" controller (`jev-1.14.0`). It is tested with and without experience memory, and with
+  BRANCH or BACKTRACK masked.
+- **Prompted Qwen:** an untrained Qwen3 controller, which is also the starting point for GRPO.
+- **GRPO controllers:** the same Qwen3 models with a LoRA adapter trained by multi-turn GRPO.
+
+A full description of the methods is in [`notes/project_methods_breakdown.md`](notes/project_methods_breakdown.md),
+with a PDF version alongside it.
+
+## Evaluation
+
+All arms run on five held-out splits (2,163 problems). The splits are frozen before any result is viewed, use one
+predeclared evaluation seed, and are checked for disjointness and near-duplicates against all training and
+development data.
+
+| Split | n | Role |
+|---|---:|---|
+| MATH-1000 (MATH test minus MATH-500) | 1,000 | in-distribution |
+| Game of 24 (ToT rows 1100–1199) | 100 | in-distribution |
+| Competition math (AIME 2025/26, HMMT Feb 2025/26, AMC 2023) | 163 | transfer |
+| OlympiadBench (open-ended, text-only, competition math) | 500 | transfer |
+| Countdown (3 and 4 numbers) | 400 | transfer |
+
+Accuracy is reported per split and as a **macro mean** that weights each split equally. Cost is executor completion
+tokens per problem, counting every path, discarded backtrack work and the selector call. Contrasts use 95% paired
+bootstrap CIs over problem IDs, and the primary contrasts are Holm-adjusted.
+
+## Results
+
+### Static baselines, Jev, and experience memory (Phase 1)
+
+| Executor | Arm | MATH | Game24 | Comp | Olymp. | Countdown | **Macro** | Tokens / q |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 8B | CoT | 81.9 | 49.0 | 26.4 | 51.6 | 64.2 | **54.6** | 1796 |
+| 8B | CONTINUE-only | 84.0 | 39.0 | 26.4 | 53.6 | 63.2 | **53.2** | 1841 |
+| 8B | Fixed two paths | 85.1 | 57.0 | 26.4 | 54.8 | 68.0 | **58.3** | 3649 |
+| 8B | Jev | 83.5 | 52.0 | 27.0 | 53.8 | 67.8 | **56.8** | 2332 |
+| 8B | Jev no-BRANCH | 83.7 | 37.0 | 29.4 | 54.0 | 64.8 | **53.8** | 1772 |
+| 8B | Jev no-BACKTRACK | 84.2 | 53.0 | 27.6 | 54.0 | 66.0 | **57.0** | 2419 |
+| 8B | Jev + question memory | 83.8 | 51.0 | 27.6 | 53.2 | 67.5 | **56.6** | 2382 |
+| 8B | Jev + state memory | 84.3 | 48.0 | 25.8 | 56.4 | 66.8 | **56.2** | 2399 |
+| 8B | Jev + random memory | 83.2 | 50.0 | 28.2 | 53.8 | 69.5 | **56.9** | 2334 |
+| 14B | CoT | 86.1 | 25.0 | 28.2 | 56.4 | 65.0 | **52.1** | 1678 |
+| 14B | CONTINUE-only | 84.9 | 36.0 | 28.2 | 58.4 | 65.5 | **54.6** | 1596 |
+| 14B | Fixed two paths | 88.5 | 47.0 | 29.4 | 60.4 | 69.5 | **59.0** | 3286 |
+| 14B | Jev | 85.8 | 47.0 | 30.1 | 58.2 | 69.2 | **58.1** | 2117 |
+| 14B | Jev no-BRANCH | 85.9 | 32.0 | 28.8 | 57.0 | 64.8 | **53.7** | 1595 |
+| 14B | Jev no-BACKTRACK | 84.5 | 46.0 | 27.0 | 58.4 | 69.0 | **57.0** | 2155 |
+
+- **Adaptive control helps.** Jev beats CONTINUE-only by +3.6 (8B) and +3.5 (14B) macro points, both significant after
+  Holm adjustment. It beats CoT by +5.9 with the 14B executor; the +2.2 with the 8B executor is not significant.
+- **Jev matches always branching** (−1.4 and −0.9 points, CIs include 0) while using about 36% fewer tokens.
+- **BRANCH carries the benefit.** Masking BRANCH costs 3.0 to 4.4 points, mostly on Game24 and Countdown. Masking
+  BACKTRACK changes little.
+- **Experience memory does not help.** Question memory, state memory and random memory are all within ±0.7 points
+  of Jev without memory.
+
+### Prompted vs. multi-turn GRPO controllers (Phase 2)
+
+Macro accuracy (%), with tokens per problem in parentheses. Each GRPO arm uses its run's `adapter_best/` checkpoint,
+which was chosen on the calibration set.
+
+| Executor | Controller | Prompted | GRPO | Δ (95% CI) |
+|---|---|---:|---:|---|
+| 8B | Qwen3-0.6B | 37.7 (868) | 53.3 (2015) | +15.7 [+13.1, +18.3] |
+| 8B | Qwen3-1.7B | 52.0 (1877) | 55.4 (2024) | +3.4 [+1.1, +5.7] |
+| 8B | Qwen3-4B | 54.7 (1483) | 53.7 (1497) | −1.0 [−3.0, +1.0] |
+| 14B | Qwen3-0.6B | 35.6 (831) | 55.5 (1827) | +19.9 [+17.2, +22.6] |
+| 14B | Qwen3-1.7B | 52.3 (1753) | 55.0 (1717) | +2.8 [+0.5, +5.1] |
+| 14B | Qwen3-4B | 53.8 (1382) | 55.1 (1354) | +1.3 [−1.0, +3.6] |
+
+For reference, Jev scores 56.8 with the 8B executor and 58.1 with the 14B.
+
+- GRPO's gain over the prompted controller **shrinks as the controller grows**: very large at 0.6B, small at 1.7B,
+  and none at 4B.
+- Every GRPO controller **trails Jev** by 1.4 to 3.5 points.
+- GRPO mostly learns to CONTINUE and rarely backtracks. The 0.6B and 1.7B policies almost never choose BACKTRACK.
+
+### Follow-up: smaller token penalty and an entropy bonus
+
+Retraining with `λ = 0.05` and an entropy coefficient of 0.005 (both picked on calibration) raises all four cells by
++0.3 to +2.3 points, though none of the three primary contrasts is significant after Holm adjustment. This is
+**exploratory**, because these test splits had already been seen in the Phase 1 and 2 reports.
+
+| Executor | Controller | Phase 2 GRPO | New GRPO | Δ | Jev |
+|---|---|---:|---:|---:|---:|
+| 8B | Qwen3-1.7B | 55.4 | **57.1** | +1.7 | 56.8 |
+| 8B | Qwen3-4B | 53.7 | **55.9** | +2.3 | 56.8 |
+| 14B | Qwen3-1.7B | 55.0 | **57.2** | +2.2 | 58.1 |
+| 14B | Qwen3-4B | 55.1 | **55.4** | +0.3 | 58.1 |
+
+The new 1.7B controllers are statistically level with Jev. The 8B one gets there by branching far more often: 91% of
+problems use BRANCH, compared with 12% before.
+
+Full tables, paired contrasts and action statistics are in `results/final/{phase1,phase2,intervention}/report.md`.
+Figures are in [`figures/`](figures/).
+
+**Caveats:** each cell has one training seed and one evaluation seed, so the CIs cover problem sampling only.
+
+## Running the code
 
 ```bash
-# 1. Main environment (client + evaluation)
-source /venv/main/bin/activate
-uv pip install -e '.[dev]'
+# Main environment
+uv pip install -e '.[dev,rl]'
 pytest
 
-# 2. Executor server in its own venv (keeps the main torch untouched)
-scripts/setup_vllm_env.sh                 # one time
-scripts/serve_vllm.sh                     # serves on 127.0.0.1:8000; run in another shell / background
+# Executor server (separate venv for vLLM)
+scripts/setup_vllm_env.sh            # one time
+scripts/serve_vllm.sh                # 127.0.0.1:8000
 
-# 3. Run the baseline (default 50 GSM8K test questions)
-python scripts/run_baseline.py --method configs/methods/b0a_native_cot.yaml --limit 50
+# Jev access (hosted controller): set JEV_API_KEY in .env (never commit it)
+cp .env.example .env
+
+# Train a multi-turn GRPO controller
+python scripts/rl/train_grpo.py --mode multi --train-config configs/rl_train_phase3.yaml
+
+# Final held-out evaluation and reports
+scripts/run_final_phase1.sh          # static baselines, Jev, memory arms
+scripts/run_final_phase2.sh e8       # prompted + GRPO controllers (e8 / e14 block)
+scripts/run_final_intervention.sh    # follow-up GRPO runs
+python scripts/final/phase1_report.py
+python scripts/final/phase2_report.py
+python scripts/final/make_figures.py
 ```
 
-Each run writes `results/runs/<timestamp>_b0a_native_cot/` with `predictions.jsonl` (per-question answer,
-reasoning trace, tokens, latency, truncation), `summary.json` and `config.json`.
-Set `gpu_hourly_usd` in `configs/base.yaml` to get a GPU cost estimate.
-
-## Jev feasibility check
-
-Calls the hosted Jev (TypeSafe System One) API on partial reasoning states built from GSM8K **train**
-only and writes `results/runs/<timestamp>_jev_feasibility/{report.json,calls.jsonl}`.
-
-```bash
-cp .env.example .env            # then set JEV_API_KEY (never commit .env)
-python scripts/check_jev_access.py --n 10            # states from train reference solutions
-python scripts/check_jev_access.py --states qwen     # states from Qwen continuations (needs vLLM)
-```
-
-Model is pinned in `configs/jev.yaml` (`jev-1.14.0`). Latest result and findings: `notes/week_checkpoints.md`.
-
-## RL controller (revised direction, 2026-11-27)
-
-`revised_grpo_adaptive_reasoning_direction.md`: replace Jev with Qwen3-1.7B (thinking off, LoRA) trained by
-multi-turn GRPO. Executor, frozen v2 actions, budgets, masks and answer selector are unchanged. The memory arms
-(old B3 / M) are archived as a negative ablation. The new IDs live in `configs/methods/rl/` (`rl_` prefix, since the
-doc's B3 / M are not the old memory B3 / M).
-
-```bash
-uv pip install -e '.[dev,rl]'                                   # main env: + torch / transformers / peft
-scripts/serve_vllm.sh                                           # gpu_memory_utilization 0.55: controller shares the GPU
-python scripts/rl/make_rl_splits.py                             # write-once train / cal / fresh held-out manifests
-python scripts/rl/audit_interventions.py memory                 # P1: B2 v2 decision audit (memory_v1)
-python scripts/rl/paired_trials.py --per-dataset 30 --rollouts 4   # P1: paired CONTINUE/BRANCH/BACKTRACK rollouts (Jev)
-scripts/rl/run_dev_suite.sh configs/methods/rl/rl_b4_prompted.yaml dev   # B4 prompted controller on the dev sets
-python scripts/rl/train_linucb.py --per-dataset 150             # B3 LinUCB; eval: run_dev_suite.sh rl_b3_linucb.yaml dev --set controller.state=<npz>
-python scripts/rl/train_grpo.py --mode multi                    # M (multi-turn GRPO); --mode single = B6
-python scripts/rl/make_rl_splits_xl.py                          # larger write-once pools: math_rl_train_xl 2,400 + game24_rl_train_xl 612
-CUDA_VISIBLE_DEVICES=1 python scripts/rl/train_grpo.py --mode multi --train-config configs/rl_train_v2.yaml   # v2: G=8, dynamic sampling, W&B
-# Phase III (CS269 plan §5): E8-C17 recipe pilots -> freeze -> 3x3 grid, best+last to private HF repos
-nohup scripts/rl/run_phase3.sh all > results/logs/phase3/queue.log 2>&1 &
-scripts/rl/switch_executor.sh 14                                   # vLLM executor on GPU 0 -> Qwen3-14B-AWQ
-python scripts/rl/upload_hf.py results/rl/<run_id>                  # retry an HF upload
-scripts/rl/run_dev_suite.sh configs/methods/rl/rl_m_grpo_multi.yaml m --set controller.adapter=results/rl/<run>/adapter_final
-python scripts/rl/compare_rl.py --spec <spec.json> --ref "B4 prompted" --out <md> --plot <png>
-```
-
-| Module | Role |
-|---|---|
-| `src/egpc/rl/prompt.py` | controller prompt (Jev's view + status lines); fixed action digits 1–5, checkpoint letters A–H |
-| `src/egpc/rl/policy.py` | `HFController` (Qwen3 + LoRA), masked single-token action / checkpoint heads, `AsyncBatchScorer`, `LearnedPolicy` |
-| `src/egpc/rl/reward.py` | `R = 1[correct] − λ·C/B` (C = executor completion tokens incl. selector); `gated` variant |
-| `src/egpc/rl/rollout.py` | G episodes per question through `run_stepwise` |
-| `src/egpc/rl/grpo.py` | group advantages, documented clipped multi-turn objective, exact masked KL |
-| `src/egpc/rl/trainer.py` | multi-turn (M) and single-intervention (B6) loops, metrics |
-| `src/egpc/rl/bandit.py` | LinUCB (matched Meta-Reasoner-inspired baseline) |
-| `configs/actions_frozen_ckpt.yaml` | v2 + controller-chosen BACKTRACK/BRANCH checkpoints (`use_frozen_actions: ckpt`) |
-| `configs/rl_train.yaml` | GRPO / LinUCB hyperparameters |
-| `configs/rl_train_v2.yaml` | v2 run: larger pool, G=8, dynamic sampling, W&B (`wandb:` block; key `WANDB_API_KEY` in `.env`) |
-| `configs/rl_train_phase3.yaml` | Phase III: fixed 1,100 IDs, no dynamic sampling, eval every 5 incl. iter 0 + final, predeclared selection, HF upload |
-| `scripts/rl/phase3_pilots.py` | T0/T1/T3/T4 pilot definitions, write-once freeze rule, `decide` -> `results/rl/pilots/freeze.json` |
-| `src/egpc/rl/hf_upload.py` | one private HF repo per run: `best/`, `last/` (+ optimizer), logs, model card |
-| `src/egpc/rl/tracking.py` | W&B tracker (metrics, histograms, evals, adapter / log artifacts); no-op when disabled |
-
-Splits (`scripts/rl/make_rl_splits.py`): `math_rl_train` 800 / `math_rl_cal` 100 (MATH train minus dev),
-`game24_rl_train` 300 / `game24_rl_cal` 50 (24.csv rows outside dev/test/held-out), and fresh held-out tests
-`math_heldout` 500 (MATH test minus MATH-500) and `game24_heldout` 100 (rows 1100–1199, harder than 900–999).
-GPQA Diamond / MATH-500 / Game24 900–999 stay as SEEN secondary sets.
-
-## Project Structure
-
-```
-CS269/
-├── experience_guided_parallel_cot_5_week_plan.md   # research plan
-├── README.md
-├── requirements.txt
-├── pyproject.toml
-├── .gitignore
-├── .env.example                      # Jev API key, executor endpoint
-├── configs/                          # §3.1 baseline matrix + ablations
-│   │                                 # (executor.yaml: enable_thinking default)
-│   ├── base.yaml
-│   ├── executor.yaml
-│   ├── jev.yaml
-│   ├── retrieval.yaml
-│   └── methods/
-│       ├── b0a_native_cot.yaml         # thinking enabled
-│       ├── b0b_prompted_cot.yaml       # thinking disabled, step-by-step prompt
-│       ├── stepwise_fixed_policy.yaml  # fixed action policy, no Jev
-│       ├── b1_fixed_parallel.yaml
-│       ├── b2_jev_adaptive.yaml
-│       ├── b3_jev_question_memory.yaml
-│       ├── m_jev_state_memory.yaml
-│       ├── a1_state_memory_no_branch.yaml
-│       ├── abl_random_memory.yaml
-│       └── abl_llm_router.yaml
-├── prompts/                          # §2.2 action prompts, §2.4 branching/verifier
-│   ├── actions/                      # Jev intervention prompts (plan §2.2)
-│   │   ├── continue.txt
-│   │   ├── verify.txt
-│   │   ├── backtrack.txt             # Stage B: steer-mode note after a rollback
-│   │   ├── branch.txt
-│   │   └── answer.txt
-│   ├── baselines/
-│   │   └── standard_cot.txt
-│   ├── branching/
-│   │   ├── equation_based.txt
-│   │   └── direct_arithmetic.txt
-│   ├── verifier/
-│   │   └── answer_selector.txt
-│   └── llm_router/
-│       └── router.txt
-├── src/egpc/                         # main package
-│   ├── __init__.py
-│   ├── state.py                      # reasoning state object
-│   ├── actions.py                    # CONTINUE/VERIFY/BACKTRACK/BRANCH/ANSWER
-│   ├── budget.py                     # token/op budgets, guardrails
-│   ├── executor/
-│   │   ├── __init__.py
-│   │   ├── llm_client.py             # frozen executor (vLLM)
-│   │   ├── step_executor.py          # stepwise loop
-│   │   └── branch_runner.py          # async 2-branch execution
-│   ├── controller/
-│   │   ├── __init__.py
-│   │   ├── jev_client.py             # §2.2 choice/noul calls
-│   │   ├── jev_controller.py
-│   │   ├── fixed_policy.py           # stepwise no-Jev baseline
-│   │   └── llm_router.py             # H4 stretch
-│   ├── memory/
-│   │   ├── __init__.py
-│   │   ├── schema.py                 # §2.3 transition record
-│   │   ├── trajectory_builder.py
-│   │   ├── branch_trials.py          # paired branch/continue rollouts
-│   │   ├── embeddings.py
-│   │   └── retrieval.py              # question vs state-aware indexes
-│   ├── selection/
-│   │   ├── __init__.py
-│   │   ├── answer_extraction.py
-│   │   └── verifier.py
-│   ├── methods/
-│   │   ├── __init__.py
-│   │   ├── standard_cot.py
-│   │   ├── fixed_parallel.py
-│   │   └── adaptive.py
-│   ├── data/
-│   │   ├── __init__.py
-│   │   ├── gsm8k.py
-│   │   └── splits.py                 # train/val/test locking, leakage checks
-│   ├── evaluation/
-│   │   ├── __init__.py
-│   │   ├── metrics.py
-│   │   ├── cost_tracker.py
-│   │   ├── stats.py                  # paired bootstrap CIs
-│   │   └── plots.py
-│   └── utils/
-│       ├── __init__.py
-│       ├── config.py                 # base + executor + method YAML merge
-│       ├── logging.py
-│       ├── caching.py
-│       └── seeding.py
-├── scripts/                          # §4 weekly runnable entry points
-│   ├── setup_vllm_env.sh             # creates /workspace/venvs/vllm for the executor server
-│   ├── serve_vllm.sh                 # launches vLLM from configs/executor.yaml
-│   ├── run_baseline.py               # sequential baselines (B0a implemented)
-│   ├── check_jev_access.py
-│   ├── smoke_test.py
-│   ├── build_memory.py
-│   ├── run_branch_trials.py
-│   ├── build_index.py
-│   ├── inspect_retrieval.py
-│   ├── run_validation.py
-│   ├── pilot_cost.py
-│   ├── run_main_eval.py
-│   ├── run_ablations.py
-│   └── analyze_results.py
-├── tests/
-│   ├── __init__.py
-│   ├── test_state.py
-│   ├── test_actions.py
-│   ├── test_answer_extraction.py
-│   ├── test_retrieval.py
-│   └── test_splits.py
-├── data/
-│   ├── raw/.gitkeep
-│   ├── splits/.gitkeep
-│   ├── memory/.gitkeep
-│   └── indexes/.gitkeep
-├── results/
-│   ├── logs/.gitkeep
-│   ├── runs/.gitkeep
-│   ├── tables/.gitkeep
-│   └── figures/.gitkeep
-├── notebooks/.gitkeep
-├── notes/                            # §8 reading notes, §6 risks
-│   ├── reading_notes.md
-│   └── week_checkpoints.md
-└── paper/                            # §7 outline
-    ├── main.tex
-    ├── references.bib
-    ├── sections/
-    │   ├── introduction.tex
-    │   ├── related_work.tex
-    │   ├── method.tex
-    │   ├── experimental_setup.tex
-    │   ├── results.tex
-    │   ├── limitations.tex
-    │   └── conclusion.tex
-    └── figures/.gitkeep
-```
+Configs are in `configs/`. The frozen action rules are in `configs/actions_frozen.yaml`, method arms in
+`configs/methods/`, and GRPO settings in `configs/rl_train*.yaml`. Each run writes
+`results/runs/<timestamp>_<method>/` with `predictions.jsonl`, `summary.json` and `config.json`.
